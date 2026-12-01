@@ -1,2 +1,2 @@
-# Bose-companion
-a bose speaker companion app
+# Sony-companion
+a sony speaker companion app
