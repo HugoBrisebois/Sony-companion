@@ -78,8 +78,18 @@ class audio:
         except Exception:
             return False
 
-    def fade_volume(self, volume):
-        Volume = volume
-        while Volume != 0:
-            Volume = self.set_volume(volume - 5)
-            time.sleep(10)
+    def fade_volume(self, target_volume=0, step=5, delay=0.1):
+        # gradually fade the volume from the fetched volume to 0%
+        current_volume = self.get_volume()
+
+        # determine whether fading up or down
+        if current_volume > target_volume:
+            while current_volume > target_volume:
+                current_volume = max(target_volume, current_volume - step)
+                self.set_volume(current_volume)
+                time.sleep(delay)
+        else:
+            while current_volume < target_volume:
+                current_volume = min(target_volume, current_volume + step)
+                self.set_volume(current_volume)
+                time.sleep(delay)
