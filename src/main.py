@@ -1,3 +1,4 @@
+import core.audio as audio
 import customtkinter as ctk
 
 # defining app
