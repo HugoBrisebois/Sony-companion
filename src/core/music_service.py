@@ -7,7 +7,7 @@ class Music:
 
     def play_song(self, songpath):
         # initialize the VLC instance
-        instance = vlc.instance("--no-video")
+        instance = vlc.Instance("--no-video")
 
         # create a media player object
         player = instance.media_player_new()
