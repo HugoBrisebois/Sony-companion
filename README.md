@@ -1,2 +1,16 @@
 # Sony-companion
+
 a sony speaker companion app
+
+# features i want to add
+
+- audio equalizer
+- audio visualizer
+- audio playback
+- audio streaming from a DNLA NAS server library
+- internet radio
+- presets for playlist(albums, artists and more but mainly just be able to stream an entire folder)
+- add bluetooth connectivity to make this app some sort of bluetooth device(to get around making integrations with spotify and apple music and all the other services for streaming also that way anyone can connect to it)
+- add a GUI interface that looks good and later allows for an iteration that will include more features and actually be used in my room as a small dashboard
+- add an api so that the app can be controled via and external source (e.g.: phone, tablet, laptop) and not just on the raspberry pi
+- and more (might add to it later as te project grows, this will get updates for a while so to make it better and faster)
