@@ -1,9 +1,18 @@
 import vlc
 import os
 import time
-
+from config_helper import configHelper
 
 class Music:
+
+    def __init__(self):
+        cfg = configHelper("settings.json")
+
+        # read a configuration value
+        current_volume = cfg.get("volume")
+        music_path = cfg.get("music_dir")
+
+        print(f"loaded volume: {current_volume}")
 
     def play_song(self, songpath):
         # initialize the VLC instance
