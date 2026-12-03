@@ -1,10 +1,12 @@
 import vlc
+import os
 
 
 class Music:
 
     def play_song(self, song):
-        base_audio_path = ""
+        user = os.environ.get("USER")
+        base_audio_path = f"/home/{user}/Music"
         player = vlc.MediaPlayer(song)
         player.play()
         player.audio_set_volume(100)
