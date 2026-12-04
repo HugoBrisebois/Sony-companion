@@ -12,6 +12,7 @@ class configHelper:
         self.defaults = {
             "volume": 45,
             "music_dir": "",
+            "library_cache_file": "library.json",
             "theme": "dark",
             "last_station": "",
         }
