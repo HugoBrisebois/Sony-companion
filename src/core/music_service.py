@@ -1,6 +1,8 @@
 import vlc
 import os
 import time
+import json
+from pathlib import Path
 from config_helper import configHelper
 
 class Music:
@@ -39,3 +41,41 @@ class Music:
             time.sleep(1)
 
         print("playback completed")
+
+    def compile_library(self, mount_point, cache_file="library.json"):
+        root_dir = Path(mount_point)
+        audio_extensions = {".mp3", ".flac", ".wav", ".m4a", ".ogg"}
+
+        library = []
+
+        if not root_dir.exists():
+            print(f"Error: Mount point {mount_point} does not exist or drive is unmounted")
+            return library
+
+        print("scanning network drive for audio file")
+
+        # .rglob(*) recursively iterates through all subdirectories
+        for file_path in root_dir.rglob("*"):
+            if file_path.is_file() and file_path.suffix.lower() in audio_extensions:
+                relative_path = file_path.relative_to(root_dir)
+                parts = relative_path.parts
+
+                # assumin a standard folder hierarchy: (Artist/album)/Song.mp3
+                artist = parts[0] if len(parts) > 2 else "Unknown Artist"
+                album = parts[1] if len(parts) > 2 else "Unknow Album"
+                
+                track_data = {
+                    "title": file_path.stem,
+                    "artist": artist,
+                    "album": album,
+                    "path": str(file_path),
+                    "relative_path": str(relative_path),
+                }
+                library.append(track_data)
+
+            # save to a local JSON cache so the dashboard loads instanly on startup
+            with open(cache_file, "w", encoding="utf-8") as f:
+                json.dump(library, f, indent=4)
+
+            print(f"Scan complete. indexed {len(library)} tracks")
+            return library
