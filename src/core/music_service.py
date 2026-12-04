@@ -54,15 +54,25 @@ class Music:
 
         print("scanning network drive for audio file")
 
-        # .rglob(*) recursively iterates through all subdirectories
         for file_path in root_dir.rglob("*"):
             if file_path.is_file() and file_path.suffix.lower() in audio_extensions:
                 relative_path = file_path.relative_to(root_dir)
                 parts = relative_path.parts
 
-                # assumin a standard folder hierarchy: (Artist/album)/Song.mp3
-                artist = parts[0] if len(parts) > 2 else "Unknown Artist"
-                album = parts[1] if len(parts) > 2 else "Unknow Album"
+                # determine artist and album based on path depth (parts count): 
+                # 1) root file: ('song.mp3') -> len 1
+                # 2) flat ablum folder: ('AlbumName', 'song.mp3') -> len 2
+                # 3) artist / album folder: ('ArtistName', 'AlbumName', 'song.mp3',) => len >= 3
+                
+                if len(parts) == 1:
+                    artist = "Unknown Artist"
+                    album = "Unknown Tracks"
+                elif len(parts) == 2:
+                    artist = "Unknown Artist"
+                    album = parts[0] # the parent folder is treated as the album name
+                else:
+                    artist = parts[0]
+                    album = parts[1]
                 
                 track_data = {
                     "title": file_path.stem,
