@@ -2,7 +2,9 @@
 
 a sony speaker companion app
 
-# features i want to add
+## features
+
+### features i want to add
 
 - audio equalizer
 - audio visualizer
@@ -14,3 +16,9 @@ a sony speaker companion app
 - add a GUI interface that looks good and later allows for an iteration that will include more features and actually be used in my room as a small dashboard
 - add an api so that the app can be controled via and external source (e.g.: phone, tablet, laptop) and not just on the raspberry pi
 - and more (might add to it later as te project grows, this will get updates for a while so to make it better and faster)
+
+### added features
+
+- bluetooth streaming from a phone tablet or laptop
+- configuration for specific use cases editable in a config file
+-
