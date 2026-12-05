@@ -9,7 +9,7 @@ class App(ctk.CTk):
         audio = A()
         sink_active = audio.verify_analog_sink()
         if sink_active:
-            volume = audio.set_volume(45)\
+            volume = audio.set_volume(0.45)
 
         # configure window settings
         self.title("Sony companion")
