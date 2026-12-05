@@ -1,48 +1,71 @@
 from core.audio import audio as A
+from core.music_service import Music as m
 import customtkinter as ctk
 
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        # init the audio service
-        audio = A()
-        sink_active = audio.verify_analog_sink()
-        if sink_active:
-            volume = audio.set_volume(0.45)
+        # Init audio hardware and music player services
+        self.audio_svc = A()
+        self.music_svc = m() 
 
-        # configure window settings
-        self.title("Sony companion")
+        # Verify sink and set safe initial volume (45%)
+        if self.audio_svc.verify_analog_sink():
+            self.audio_svc.set_volume(0.45)
+
+        # Configure window settings for the 5-inch 800x480 / 680x480 screen
+        self.title("Sony CMT-S30iP Companion")
         self.geometry("680x480")
-
-        # configure default appearence for the screen to be always on without blinding someone in the night
         self._set_appearance_mode("Dark")
 
+        # Title Label
+        self.title_label = ctk.CTkLabel(
+            self, text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
+        )
+        self.title_label.pack(padx=20, pady=(25, 15))
 
-        # create a title label
-        self.title_label = ctk.CTkLabel(self, text="Hello", font=ctk.CTkFont(size=20, weight="bold"))
-        self.title_label.pack(padx=20, pady=(20, 10))
+        # Play / Pause Touch Button (Large for 5-inch screen)
+        self.pause_btn = ctk.CTkButton(
+            self, text="Play / Pause", width=200, height=50,
+            font=ctk.CTkFont(size=16, weight="bold"),
+            command=self.toggle_playback
+        )
+        self.pause_btn.pack(padx=20, pady=10)
 
-        # create the the puase/play, skip and previous buttons
-        self.pause = ctk.CTkButton(self, text="click me", command=self.play)
-        self.pause.pack(padx=20, pady=10)
+        # Skip Button
+        self.skip_btn = ctk.CTkButton(
+            self, text="Next Track", width=200, height=40,
+            command=self.skip_track
+        )
+        self.skip_btn.pack(padx=35, pady=10)
 
+        # Volume Label & Slider (0.0 to 1.0 for wpctl)
+        self.vol_label = ctk.CTkLabel(self, text="System Volume", font=ctk.CTkFont(size=14))
+        self.vol_label.pack(padx=30, pady=(20, 5))
 
-        # create a slider for volume control
-        self.slider = ctk.CTkSlider(self, number_of_steps=100, command=audio.set_volume)
-        self.slider.pack(padx=30, pady=20)
+        current_vol_pct = self.audio_svc.get_volume() # returns 0-100
+        
+        self.slider = ctk.CTkSlider(
+            self, from_=0.0, to=1.0, number_of_steps=100,
+            command=self.update_system_volume
+        )
+        self.slider.set(current_vol_pct / 100.0)
+        self.slider.pack(padx=40, pady=10)
 
-    def play(self, paused: bool = True):
-        """making this function be able to toggle play and pause for music
-          this way i can easily manage the state of the music"""
-        if paused:
-            # do something to stop the music/audio
-            print("pausing the music")
-            paused = True
-        else:
-            # do something to pause or stop the music
-            print("playing music")
-            paused = False
+    def toggle_playback(self):
+        """Handles play/pause button taps safely without freezing UI."""
+        print("Play/Pause tapped")
+        # If you have an active track loaded in music_svc:
+        # is_paused = self.music_svc.toggle_pause()
+        # self.pause_btn.configure(text="Resume" if is_paused else "Pause")
+
+    def skip_track(self):
+        print("Skip track tapped")
+
+    def update_system_volume(self, value: float):
+        """Called live as the slider moves. Value is 0.0 to 1.0."""
+        self.audio_svc.set_volume(value)
 
 if __name__ == "__main__":
     app = App()

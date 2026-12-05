@@ -1,30 +1,22 @@
 import json
 import time
 from pathlib import Path
+from .config_helper import configHelper
+import vlc
 
-try:
-    from .config_helper import configHelper
-except ImportError:
-    from config_helper import configHelper
-
-try:
-    import vlc
-except ImportError:
-    vlc = None
 
 class Music:
-
     def __init__(self, config=None, settings_file="settings.json"):
         self.cfg = config if config is not None else configHelper(settings_file)
-        self.player = None
-        self.instance = None
-        current_volume = self._config_get("volume")
-        print(f"loaded volume: {current_volume}")
+        self.instance = vlc.Instance("--no-video") if vlc else None
+        self.player = self.instance.media_player_new() if self.instance else None
+        current_volume = self._config_get("volume", 50)
+        print(f"Loaded volume config: {current_volume}")
 
     def _config_get(self, key, default=None):
         if isinstance(self.cfg, dict):
             return self.cfg.get(key, default)
-        return self.cfg.get(key)
+        return self.cfg.get(key, default)
 
     def _resolve_media(self, songpath):
         songpath = str(songpath)
@@ -46,48 +38,50 @@ class Music:
         return str((Path(music_dir).expanduser() / path).resolve())
 
     def play_song(self, songpath, volume=None):
-        if vlc is None:
-            raise RuntimeError("python-vlc is not installed")
+        if vlc is None or self.player is None:
+            raise RuntimeError("python-vlc is not installed or initialized")
 
         media_url = self._resolve_media(songpath)
-        if media_url.startswith("file://"):
-            media_target = media_url
-        elif media_url.startswith(("smb://", "http://", "https://")):
-            media_target = media_url
-        else:
-            local_path = Path(media_url)
-            if not local_path.is_file():
-                raise FileNotFoundError(f"Audio file does not exist: {local_path}")
-            media_target = str(local_path)
+        local_path = Path(media_url)
+        
+        if not media_url.startswith(("smb://", "http://", "https://", "file://")) and not local_path.is_file():
+            raise FileNotFoundError(f"Audio file does not exist: {local_path}")
 
-        self.instance = vlc.Instance("--no-video")
-        self.player = self.instance.media_player_new()
-        media = self.instance.media_new(media_target)
+        media = self.instance.media_new(media_url)
         self.player.set_media(media)
 
         if volume is None:
-            volume = self._config_get("volume")
+            volume = self._config_get("volume", 80)
         try:
             volume = max(0, min(100, int(volume)))
         except (TypeError, ValueError):
-            volume = 50
+            volume = 80
+        
+        # VLC audio volume scale is 0 to 100
         self.player.audio_set_volume(volume)
 
         result = self.player.play()
         if result == -1:
-            raise RuntimeError(f"VLC could not start playback: {media_target}")
+            raise RuntimeError(f"VLC could not start playback: {media_url}")
 
-        print("Connecting to audio source and starting playback")
-        time.sleep(2)
-        while self.player.is_playing():
-            time.sleep(1)
-
-        print("Playback completed")
+        print(f"Now playing: {songpath}")
         return self.player
+
+    def toggle_pause(self):
+        """Toggles play/pause state without blocking."""
+        if self.player:
+            self.player.set_pause(not self.player.get_pause())
+            return self.player.get_pause() # Returns 1 if paused, 0 if playing
+        return False
 
     def stop(self):
         if self.player is not None:
             self.player.stop()
+
+    def is_playing(self):
+        if self.player is not None:
+            return self.player.is_playing()
+        return False
 
     def compile_library(self, config=None):
         if config is None:
