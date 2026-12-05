@@ -39,7 +39,7 @@ class audio:
     # --- volume control via wpctl (0 - 100%) ---
 
     # set volume at a specific percent
-    def set_volume(self, percent:int):
+    def set_volume(self, percent:float):
         # convert 0-100% to PipeWire's 0.0 to 1.0 floating point scale
         val = max(0.0, min(1.0, float(percent) / 100.0))
         subprocess.run(
