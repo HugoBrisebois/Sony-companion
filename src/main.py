@@ -10,6 +10,11 @@ class App(ctk.CTk):
         self.audio_svc = A()
         self.music_svc = m() 
 
+        # compile the music library
+        self.library = self.music_svc.compile_library()
+        # check the library
+        print(self.library)
+
         # Verify sink and set safe initial volume (45% -> passed as 0.45 float)
         if self.audio_svc.verify_analog_sink():
             self.audio_svc.set_volume(0.45)
