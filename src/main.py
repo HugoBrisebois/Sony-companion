@@ -110,7 +110,7 @@ class App(ctk.CTk):
         self.vol_label = ctk.CTkLabel(controls, text="System Volume")
         self.vol_label.pack(padx=30, pady=(4, 0))
        
-        self.slider = ctk.CTkSlider(self.pages["music"], from_=0, to=1, number_of_steps=200, command=self.update_system_volume)
+        self.slider = ctk.CTkSlider(self.pages["Music"], from_=0, to=1, number_of_steps=200, command=self.update_system_volume)
         self.slider.pack(fill="x", padx=24, pady=(0,6))
 
     
