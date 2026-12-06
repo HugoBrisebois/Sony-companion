@@ -23,3 +23,5 @@ a sony speaker companion app
 - bluetooth streaming from a phone tablet or laptop
 - configuration for specific use cases editable in a config file
 - music streaming from an SMB share on a NAS
+- audio playback
+- auto load the next track
