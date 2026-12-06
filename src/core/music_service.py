@@ -10,6 +10,7 @@ class Music:
         self.cfg = config if config is not None else configHelper(settings_file)
         self.instance = vlc.Instance("--no-video") if vlc else None
         self.player = self.instance.media_player_new() if self.instance else None
+        self.equalizer = vlc.AudioEqualizer() if self.player else None
         current_volume = self._config_get("volume", 50)
         print(f"Loaded volume config: {current_volume}")
 
@@ -49,6 +50,9 @@ class Music:
 
         media = self.instance.media_new(media_url)
         self.player.set_media(media)
+
+        if self.equalizer is not None and self.player.set_equalizer(self.equalizer) == -1:
+            raise RuntimeError("VLC could not apply the equalizer")
 
         if volume is None:
             volume = self._config_get("volume", 80)
@@ -154,3 +158,12 @@ class Music:
         print(f"Scan complete. Successfully indexed {len(library)} tracks.")
         return library
 
+    def set_equalizer_band(self, band: int, gain: float):
+        if self.player is None or self.equalizer is None:
+            raise RuntimeError("VLC player is not available")
+
+        if self.equalizer.set_amp(float(gain), band) == -1:
+            raise RuntimeError(f"Could not set EQ band {band}")
+
+        if self.player.set_equalizer(self.equalizer) == -1:
+            raise RuntimeError("VLC could not apply the equalizer")

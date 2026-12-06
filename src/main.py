@@ -113,7 +113,87 @@ class App(ctk.CTk):
         self.slider = ctk.CTkSlider(self.pages["Music"], from_=0, to=1, number_of_steps=200, command=self.update_system_volume)
         self.slider.pack(fill="x", padx=24, pady=(0,6))
 
+        # EQ frame
+        self.build_eq_page()
     
+    def build_eq_page(self):
+        page = self.pages["EQ"]
+
+        ctk.CTkLabel(
+            page,
+            text="EQ",
+            font=ctk.CTkFont(size=22, weight="bold"),
+        ).pack(pady=(8, 4))
+
+        self.eq_status = ctk.CTkLabel(page, text="Adjust bands in dB")
+        self.eq_status.pack(pady=(0, 4))
+
+        bands_frame = ctk.CTkFrame(page, fg_color="transparent")
+        bands_frame.pack(fill="both", expand=True, padx=8, pady=4)
+
+        self.eq_sliders = []
+        self.eq_value_labels = []
+
+        band_count = vlc.AudioEqualizer.get_band_count()
+        bands_frame.grid_columnconfigure(
+            tuple(range(band_count)),
+            weight=1,
+        )
+
+        for band in range(band_count):
+            frequency = vlc.AudioEqualizer.get_band_frequency(band)
+            if frequency >= 1000:
+                frequency_label = f"{frequency / 1000:g} kHz"
+            else:
+                frequency_label = f"{frequency:.0f} Hz"
+
+            column = ctk.CTkFrame(bands_frame, fg_color="transparent")
+            column.grid(row=0, column=band, sticky="nsew", padx=2)
+
+            ctk.CTkLabel(column, text=frequency_label).pack(pady=(4,2))
+
+            slider = ctk.CTkSlider(
+                column,
+                from_=-12,
+                to=12,
+                number_of_steps=48,
+                orientation="vertical",
+                height=220,
+                command=lambda value, i=band: self.set_eq_band(i, value),
+            )
+            slider.set(0)
+            slider.pack(pady=4)
+
+            value_label = ctk.CTkLabel(column, text="0.0 dB")
+            value_label.pack(pady=(5, 8))
+            
+            self.eq_sliders.append(slider)
+            self.eq_value_labels.append(value_label)
+
+        ctk.CTkButton(
+            page,
+            text="Flat",
+            command=self.reset_equalizer,
+        ).pack(pady=(4, 16))
+
+    def set_eq_band(self, band: int, value: float):
+        gain = float(value)
+
+        try:
+            self.music_svc.set_equalizer_band(band, gain)
+        except RuntimeError as exc:
+            self.eq_status.configure(text=f"EQ error: {exc}")
+            return
+
+        self.eq_value_labels[band].configure(text=f"{gain:+.1f} dB")
+        self.eq_status.configure(text="Adjust bands in dB")
+
+
+    def reset_equalizer(self):
+        for band, slider in enumerate(self.eq_sliders):
+            slider.set(0)
+            self.set_eq_band(band, 0)
+
 
     def toggle_playback(self):
         if not self.library:
