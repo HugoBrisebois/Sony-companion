@@ -83,13 +83,28 @@ class App(ctk.CTk):
     
 
     def toggle_playback(self):
-        """Handles play/pause button taps safely without freezing UI."""
-        print("Play/Pause tapped")
+        if not self.library:
+            return
+
+        # start the selected track, ir the first track if none is selected
         if self.current_index is None:
-            if self.library:
-                self.play_track(0)
-        else:
+            selection = self.track_list.curselection()
+            index = self.visible_indices[selection[0]] if selection else 0
+            self.play_track(index)
+            return
+
+        player = self.music_svc.player
+        if player is None:
+            return
+
+        state = player.get_state()
+
+        if state in (vlc.State.Playing, vlc.State.Paused):
             self.music_svc.toggle_pause()
+        elif state in (vlc.State.Opening, vlc.State.Buffering):
+            return # dont restart while vlc is loading the track
+        else:
+            self.play_track(self.current_index)
 
     def skip_track(self):
         print("Skip track tapped")
