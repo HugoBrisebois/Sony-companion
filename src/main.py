@@ -87,8 +87,6 @@ class App(ctk.CTk):
             self, from_=0, to=1, number_of_steps=200,
             command=self.update_system_volume
         )
-        # Safely convert 0-100 int to 0.0-1.0 float for slider.set()
-        self.slider.set(float(current_vol_pct) / 100.0)
         self.slider.pack(padx=40, pady=10)
 
     
