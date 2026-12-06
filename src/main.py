@@ -41,7 +41,7 @@ class App(ctk.CTk):
                 self.track_list,
                 text=label,
                 command=lambda i=index: self.play_track(i)
-            ).pack(fil="x", pady=2)
+            ).pack(fill="x", pady=2)
 
         # Play / Pause Touch Button (Large for 5-inch screen)
         self.pause_btn = ctk.CTkButton(
