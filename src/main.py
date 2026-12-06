@@ -4,6 +4,7 @@ import customtkinter as ctk
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
+import vlc
 
 class App(ctk.CTk):
     def __init__(self):
@@ -16,6 +17,13 @@ class App(ctk.CTk):
         self.current_index = None
 
         self.music_svc = m()
+
+        if self.music_svc.player is not None:
+            self.player_events = self.music_svc.player_event_manager()
+            self.player_events.event_attach(
+                vlc.EventType.MediaPlayerEndReached,
+                self.on_track_finished,
+            )
 
         # build the ui for the audio and library features
         self.library_future = self.executor.submit(self.music_svc.compile_library)
@@ -195,6 +203,23 @@ class App(ctk.CTk):
         if pending:
             self.after(100, self.check_startup_tasks)
 
+    def on_track_finished(self, _event):
+        self.after(0, self.play_next)
+
+    def play_next(self):
+        if not self.library:
+            return
+
+        next_index = 0 if self.current_index is None else self.current_index + 1
+        if next_index >= len(self.library):
+            self.music_svc.stop()
+            self.current_index = None
+            return
+
+        self.play_track(next_index)
+
+    def skip_track(self):
+        self.play_next()
 
 if __name__ == "__main__":
     app = App()
