@@ -53,10 +53,17 @@ class App(ctk.CTk):
 
         # Skip Button
         self.skip_btn = ctk.CTkButton(
-            self, text="Next Track", width=200, height=40,
+            self, text="Next Track", width=150, height=40,
             command=self.skip_track
         )
         self.skip_btn.pack(padx=35, pady=10)
+
+        # Previous Button
+        self.prev_btn = ctk.CTkButton(
+            self, text="Previous track", width=150, height=40,
+            command=self.previous_track()
+        )
+        self.prev_btn.pack(padx=10, pady=10)
 
         # Volume Label & Slider (0.0 to 1.0 for CustomTkinter slider)
         self.vol_label = ctk.CTkLabel(self, text="System Volume", font=ctk.CTkFont(size=14))
@@ -75,9 +82,28 @@ class App(ctk.CTk):
     def toggle_playback(self):
         """Handles play/pause button taps safely without freezing UI."""
         print("Play/Pause tapped")
+        if self.current_index is None:
+            if self.library:
+                self.play_track(0)
+        else:
+            self.music_svc.toggle_pause()
 
     def skip_track(self):
         print("Skip track tapped")
+        if not self.library:
+            return
+
+        next_index = 0 if self.current_index is None else self.current_index +1
+        if next_index < len(self.library):
+            self.play_track(next_index)
+        else:
+            self.play_track(next_index)
+            self.current_index = None
+
+    def previous_track(self):
+        if self.library:
+            index = 0 if self.current_index is None else max(0, self.current_index - 1)
+            self.play_track(index)
 
     def play_track(self, index):
         if not self.library:

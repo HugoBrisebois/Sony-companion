@@ -15,6 +15,7 @@ a sony speaker companion app
 - add bluetooth connectivity to make this app some sort of bluetooth device(to get around making integrations with spotify and apple music and all the other services for streaming also that way anyone can connect to it)
 - add a GUI interface that looks good and later allows for an iteration that will include more features and actually be used in my room as a small dashboard
 - add an api so that the app can be controled via and external source (e.g.: phone, tablet, laptop) and not just on the raspberry pi
+- auto load the next track
 - and more (might add to it later as te project grows, this will get updates for a while so to make it better and faster)
 
 ### added features
