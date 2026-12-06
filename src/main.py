@@ -2,21 +2,26 @@ from core.audio import audio as A
 from core.music_service import Music as m
 import customtkinter as ctk
 import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
+        self.executor = ThreadPoolExecutor(max_workers=2)
+        self.library = []
+        self.audio_svc = None
+        self.library_loaded = False
+        self.audio_loaded = False
+        self.state = False
 
-        # Init audio hardware and music player services
-        self.audio_svc = A()
         self.music_svc = m()
-        
 
-        # Verify sink and set safe initial volume (45% -> passed as 0.45 float)
-        if self.audio_svc.verify_analog_sink():
-            self.audio_svc.set_volume(0.45)
+        # build the ui for the audio and library features
+        self.library_future = self.executor.submit(self.music_svc.compile_library)
+        self.audio_future = self.executor.submit(self.load_audio_service)
 
+        self.after(100, self.check_startup_tasks)
 
         # Configure window settings for the 5-inch 800x480 / 680x480 screen
         self.title("Sony CMT-S30iP Companion")
@@ -28,6 +33,10 @@ class App(ctk.CTk):
             self, text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
         )
         self.title_label.pack(padx=20, pady=(25, 15))
+        self.status_label = ctk.CTkLabel(
+            self, text=state
+        )
+        self.status_label.pack(padx=5, pady=10)
        
         # check the library
         self.visible_indices = list(range(len(self.library)))
@@ -84,7 +93,7 @@ class App(ctk.CTk):
         self.slider.set(float(current_vol_pct) / 100.0)
         self.slider.pack(padx=40, pady=10)
 
-    time.sleep(0.5)
+    
 
     def toggle_playback(self):
         """Handles play/pause button taps safely without freezing UI."""
@@ -146,6 +155,43 @@ class App(ctk.CTk):
         if selection:
             library_index = self.visible_indices[selection[0]]
             self.play_track(library_index)
+
+    def load_audio_service(self):
+        audio_svc = A()
+        volume = audio_svc.get_volume()
+        return audio_svc, volume
+
+    def check_startup_tasks(self):
+        pending= False
+
+        if not self.library_loaded:
+            if self.library_future.done():
+                self.library_loaded = True
+                try:
+                    self.library = self.library_future.result()
+                    self.filter_tracks() # populate the listbox on the UI thread
+                    self.status_label.cinfigure(
+                        text=f"{len(self.library)} tracks loaded"
+                    )
+                except Exception as exc:
+                    self.status_label.configure(text=f"Library scan failed: {exc}")
+            else:
+                 pending = True
+
+        if not self.audio_loaded:
+            if self.audio_future.done():
+                self.audio_loaded = True
+                try: 
+                    self.audio_svc, volume = self.audio_future.result()
+                    self.slider.configure(state="normal")
+                    self.slider.set(volume / 100)
+                except Exception as exc:
+                    self.status_label.configure(text=f"audio setup failed: {exc}")
+            else:
+                pending = True
+
+        if pending:
+            self.after(100, self.check_startup_tasks)
 
 
 if __name__ == "__main__":
