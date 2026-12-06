@@ -1,6 +1,7 @@
 from core.audio import audio as A
 from core.music_service import Music as m
 import customtkinter as ctk
+import time
 
 class App(ctk.CTk):
     def __init__(self):
@@ -8,22 +9,31 @@ class App(ctk.CTk):
 
         # Init audio hardware and music player services
         self.audio_svc = A()
+        time.sleep(0.5)
         self.music_svc = m() 
+        time.sleep(0.5)
+
 
         # compile the music library print(self.library)
         self.library = self.music_svc.compile_library()
+        time.sleep(0.5)
         # make an index to keep track of which track is which
         self.current_index = None
+        time.sleep(0.5)
         
 
         # Verify sink and set safe initial volume (45% -> passed as 0.45 float)
         if self.audio_svc.verify_analog_sink():
             self.audio_svc.set_volume(0.45)
+        time.sleep(0.5)
+
 
         # Configure window settings for the 5-inch 800x480 / 680x480 screen
         self.title("Sony CMT-S30iP Companion")
         self.geometry("680x480")
         self._set_appearance_mode("Dark")
+
+        time.sleep(0.5)
 
         # Title Label
         self.title_label = ctk.CTkLabel(
@@ -61,7 +71,7 @@ class App(ctk.CTk):
         # Previous Button
         self.prev_btn = ctk.CTkButton(
             self, text="Previous track", width=150, height=40,
-            command=self.previous_track()
+            command=self.previous_track
         )
         self.prev_btn.pack(padx=10, pady=10)
 
@@ -78,6 +88,8 @@ class App(ctk.CTk):
         # Safely convert 0-100 int to 0.0-1.0 float for slider.set()
         self.slider.set(float(current_vol_pct) / 100.0)
         self.slider.pack(padx=40, pady=10)
+
+    time.sleep(0.5)
 
     def toggle_playback(self):
         """Handles play/pause button taps safely without freezing UI."""
