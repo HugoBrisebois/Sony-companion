@@ -162,7 +162,7 @@ class Music:
         if self.player is None or self.equalizer is None:
             raise RuntimeError("VLC player is not available")
 
-        if self.equalizer.set_amp(float(gain), band) == -1:
+        if self.equalizer.set_amp_at_index(float(gain), band) == -1:
             raise RuntimeError(f"Could not set EQ band {band}")
 
         if self.player.set_equalizer(self.equalizer) == -1:

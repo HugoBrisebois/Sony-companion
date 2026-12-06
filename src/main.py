@@ -134,14 +134,12 @@ class App(ctk.CTk):
         self.eq_sliders = []
         self.eq_value_labels = []
 
-        band_count = vlc.AudioEqualizer.get_band_count()
-        bands_frame.grid_columnconfigure(
-            tuple(range(band_count)),
-            weight=1,
-        )
+        band_count = vlc.libvlc_audio_equalizer_get_band_count()
+        for band in range(band_count):
+            bands_frame.grid_columnconfigure(band, weight=1)
 
         for band in range(band_count):
-            frequency = vlc.AudioEqualizer.get_band_frequency(band)
+            frequency = vlc.libvlc_audio_equalizer_get_band_frequency(band)
             if frequency >= 1000:
                 frequency_label = f"{frequency / 1000:g} kHz"
             else:
