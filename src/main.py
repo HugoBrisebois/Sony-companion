@@ -66,7 +66,7 @@ class App(ctk.CTk):
         self.prev_btn.pack(side="left", expand=True, fill="x", padx=3)
 
         # Play / Pause Touch Button (Large for 5-inch screen)
-        self.pause_btn = ctk.CTkButton(controls, text="Play / Pause", height=38 command=self.toggle_playback)
+        self.pause_btn = ctk.CTkButton(controls, text="Play / Pause", height=38, command=self.toggle_playback)
         self.pause_btn.pack(side="left", expand=True, fill="x", padx=3)
         
         # Skip Button
