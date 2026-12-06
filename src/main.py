@@ -47,7 +47,7 @@ class App(ctk.CTk):
         self.search_entry = ctk.CTkEntry(
             self,
             textvariable=self.search_var,
-            placeholder="Search title, artist, or album",
+            placeholder_text="Search title, artist, or album",
         )
         self.search_entry.pack(fill="x", padx=20, pady=20)
 
