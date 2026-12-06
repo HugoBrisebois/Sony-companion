@@ -1,6 +1,7 @@
 from core.audio import audio as A
 from core.music_service import Music as m
 import customtkinter as ctk
+import tkinter as tk
 import time
 
 class App(ctk.CTk):
@@ -33,8 +34,6 @@ class App(ctk.CTk):
         self.geometry("680x480")
         self._set_appearance_mode("Dark")
 
-        time.sleep(0.5)
-
         # Title Label
         self.title_label = ctk.CTkLabel(
             self, text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
@@ -42,16 +41,23 @@ class App(ctk.CTk):
         self.title_label.pack(padx=20, pady=(25, 15))
        
         # check the library
-        # TODO: make it so that the app can display the music
-        self.track_list = ctk.CTkScrollableFrame(self)
-        self.track_list.pack(fill="both",expand=True, padx=20, pady=10)
-        for index, track in enumerate(self.library):
-            label = f"{track['title']} - {track["artist"]}"
-            ctk.CTkButton(
-                self.track_list,
-                text=label,
-                command=lambda i=index: self.play_track(i)
-            ).pack(fill="x", pady=2)
+        self.visible_indices = list(range(len(self.library)))
+        self.search_var = ctk.StringVar()
+
+        self.search_entry = ctk.CTkEntry(
+            self,
+            textvariable=self.search_var,
+            placeholder="Search title, artist, or album",
+        )
+        self.search_entry.pack(fill="x", padx=20, pady=20)
+
+        self.track_list = tk.Listbox(self, height=12)
+        self.track_list.pack(fill="both", expand=True, padx=20, pady=5)
+
+        self.search_var.trace_add("write", self.filter_tracks)
+        self.track_list.bind("<Double-Button-1>", self.play_selected_track)
+
+        self.filter_tracks()
 
         # Play / Pause Touch Button (Large for 5-inch screen)
         self.pause_btn = ctk.CTkButton(
@@ -127,6 +133,31 @@ class App(ctk.CTk):
     def update_system_volume(self, value: float):
         """Called live as the slider moves. Value is 0.0 to 1.0 float."""
         self.audio_svc.set_volume(value)
+
+    def filter_tracks(self, *_):
+        query = self.search_var.get().casefold().strip()
+
+        self.visible_indices = [
+            index
+            for index, track in enumerate(self.library)
+            if query in (
+                f"{track['title']} {track['artist']} {track['album']}"
+            ).casefold()
+        ]
+
+        self.track_list.delete(0, tk.END)
+        for index in self.visible_indices:
+            track = self.library[index]
+            self.track_list.insert(
+                tk.END,
+                f"{track['title']} - {track['artist']} - {track['album']}"
+            )
+    def play_selected_track(self, _event=None):
+        selection = self.track_list.curselection()
+        if selection:
+            library_index = self.visible_indices[selection[0]]
+            self.play_track(library_index)
+
 
 if __name__ == "__main__":
     app = App()
