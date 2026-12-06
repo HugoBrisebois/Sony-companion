@@ -43,9 +43,9 @@ class configHelper:
         with open(self.filepath, "w", encoding="utf-8") as f:
             json.dump(self.config, f, indent=4)
 
-    def get(self, key):
+    def get(self, key, default=None):
         # gets a configuration value safely
-        return self.config.get(key, self.defaults.get(key))
+        return self.config.get(key, self.defaults.get(key, default))
 
     def set(self, key, value):
         # updates a configuration value and immediately saves to disk
