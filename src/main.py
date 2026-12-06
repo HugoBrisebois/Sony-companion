@@ -13,6 +13,7 @@ class App(ctk.CTk):
         self.audio_svc = None
         self.library_loaded = False
         self.audio_loaded = False
+        self.current_index = None
 
         self.music_svc = m()
 
@@ -31,11 +32,11 @@ class App(ctk.CTk):
         self.title_label = ctk.CTkLabel(
             self, text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
         )
-        self.title_label.pack(padx=20, pady=(25, 15))
+        self.title_label.pack(padx=10, pady=(8, 3))
         self.status_label = ctk.CTkLabel(
             self, text="Loading"
         )
-        self.status_label.pack(padx=5, pady=10)
+        self.status_label.pack(pady=5)
        
         # check the library
         self.visible_indices = list(range(len(self.library)))
@@ -46,48 +47,38 @@ class App(ctk.CTk):
             textvariable=self.search_var,
             placeholder_text="Search title, artist, or album",
         )
-        self.search_entry.pack(fill="x", padx=20, pady=20)
+        self.search_entry.pack(fill="x", padx=12, pady=14)
 
-        self.track_list = tk.Listbox(self, height=12)
-        self.track_list.pack(fill="both", expand=True, padx=20, pady=5)
+        self.track_list = tk.Listbox(self, height=7)
+        self.track_list.pack(fill="both", expand=True, padx=12, pady=4)
 
         self.search_var.trace_add("write", self.filter_tracks)
         self.track_list.bind("<Double-Button-1>", self.play_selected_track)
 
         self.filter_tracks()
 
-        # Play / Pause Touch Button (Large for 5-inch screen)
-        self.pause_btn = ctk.CTkButton(
-            self, text="Play / Pause", width=200, height=50,
-            font=ctk.CTkFont(size=16, weight="bold"),
-            command=self.toggle_playback
-        )
-        self.pause_btn.pack(padx=20, pady=10)
-
-        # Skip Button
-        self.skip_btn = ctk.CTkButton(
-            self, text="Next Track", width=150, height=40,
-            command=self.skip_track
-        )
-        self.skip_btn.pack(padx=35, pady=10)
-
+        # store all the GUI elements that control a part in any aspect of the GUI
+        controls = ctk.CTkFrame(self, fg_color="transparent")
+        controls.pack(fill="x", padx=12, pady=4)
+        
         # Previous Button
-        self.prev_btn = ctk.CTkButton(
-            self, text="Previous track", width=150, height=40,
-            command=self.previous_track
-        )
-        self.prev_btn.pack(padx=10, pady=10)
+        self.prev_btn = ctk.CTkButton(controls, text="Previous track", height=38, command=self.previous_track)
+        self.prev_btn.pack(side="left", expand=True, fill="x", padx=3)
+
+        # Play / Pause Touch Button (Large for 5-inch screen)
+        self.pause_btn = ctk.CTkButton(controls, text="Play / Pause", height=38 command=self.toggle_playback)
+        self.pause_btn.pack(side="left", expand=True, fill="x", padx=3)
+        
+        # Skip Button
+        self.skip_btn = ctk.CTkButton(controls, text="Next Track", height=38, command=self.skip_track)
+        self.skip_btn.pack(side="left", expand=True, fill="x", padx=3)
 
         # Volume Label & Slider (0.0 to 1.0 for CustomTkinter slider)
-        self.vol_label = ctk.CTkLabel(self, text="System Volume", font=ctk.CTkFont(size=14))
-        self.vol_label.pack(padx=30, pady=(20, 5))
-
-        
-        self.slider = ctk.CTkSlider(
-            self, from_=0, to=1, number_of_steps=200,
-            command=self.update_system_volume
-        )
-        self.slider.pack(padx=40, pady=10)
+        self.vol_label = ctk.CTkLabel(controls, text="System Volume")
+        self.vol_label.pack(padx=30, pady=(4, 0))
+       
+        self.slider = ctk.CTkSlider(self, from_=0, to=1, number_of_steps=200, command=self.update_system_volume)
+        self.slider.pack(fill="x", padx=24, pady=(0,6))
 
     
 
