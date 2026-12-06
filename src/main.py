@@ -36,9 +36,34 @@ class App(ctk.CTk):
         self.geometry("680x480")
         self._set_appearance_mode("Dark")
 
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(1, weight=1)
+
+        self.sidebar = ctk.CTkFrame(self, width=110, corner_radius=0)
+        self.sidebar.grid(row=0, column=0, sticky="ns")
+        self.sidebar.grid_propagate(False)
+
+        self.content = ctk.CTkFrame(self, fg_color="transparent")
+        self.content.grid(row=0, column=1, sticky="nsew", padx=8, pady=8)
+        self.content.grid_columnconfigure(0, weight=1)
+        self.content.grid_columnconfigure(0, weight=1)
+
+        self.pages = {}
+        for name in ("Music", "EQ", "BT"):
+            page = ctk.CTkFrame(self.content, fg_color="transparent")
+            page.grid(row=0, column=0, sticky="nsew")
+            self.pages[name] = page
+
+            button = ctk.CTkButton(
+                self.sidebar,
+                command=lambda page_name=name: self.show_page(page_name)
+            )
+            button.pack(fill="x", padx=8, pady=6)
+        self.show_page("Music")
+
         # Title Label
         self.title_label = ctk.CTkLabel(
-            self, text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
+            self.pages["Music"], text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
         )
         self.title_label.pack(padx=10, pady=(8, 3))
         self.status_label = ctk.CTkLabel(
@@ -220,6 +245,9 @@ class App(ctk.CTk):
 
     def skip_track(self):
         self.play_next()
+
+    def show_page(self, name):
+        self.pages[name].tkraise()
 
 if __name__ == "__main__":
     app = App()

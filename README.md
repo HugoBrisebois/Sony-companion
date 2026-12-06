@@ -20,7 +20,7 @@ a sony speaker companion app
 
 ### added features
 
-- bluetooth streaming from a phone tablet or laptop
+- bluetooth streaming from a phone tablet or laptop? idk if i want to go more indepth
 - configuration for specific use cases editable in a config file
 - music streaming from an SMB share on a NAS
 - audio playback
