@@ -47,7 +47,7 @@ class App(ctk.CTk):
         current_vol_pct = self.audio_svc.get_volume() # returns 0-100 int
         
         self.slider = ctk.CTkSlider(
-            self, from_=0, to=1, number_of_steps=100,
+            self, from_=0, to=1, number_of_steps=200,
             command=self.update_system_volume
         )
         # Safely convert 0-100 int to 0.0-1.0 float for slider.set()
