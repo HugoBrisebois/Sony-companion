@@ -19,7 +19,7 @@ class App(ctk.CTk):
         self.music_svc = m()
 
         if self.music_svc.player is not None:
-            self.player_events = self.music_svc.player_event_manager()
+            self.player_events = self.music_svc.player.event_manager()
             self.player_events.event_attach(
                 vlc.EventType.MediaPlayerEndReached,
                 self.on_track_finished,
