@@ -54,7 +54,7 @@ class audio:
                 pct_str = f"{int(val_float)}%"
 
             subprocess.run(
-                ["wpctl", "set-volume", "@DEFAULT_AUDI_SINK@", pct_str],
+                ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", pct_str],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
         except Exception as e:
