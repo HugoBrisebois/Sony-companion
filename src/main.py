@@ -46,7 +46,6 @@ class App(ctk.CTk):
         self.content = ctk.CTkFrame(self, fg_color="transparent")
         self.content.grid(row=0, column=1, sticky="nsew", padx=8, pady=8)
         self.content.grid_columnconfigure(0, weight=1)
-        self.content.grid_columnconfigure(0, weight=1)
 
         self.pages = {}
         for name in ("Music", "EQ", "BT"):
@@ -55,7 +54,7 @@ class App(ctk.CTk):
             self.pages[name] = page
 
             button = ctk.CTkButton(
-                self.sidebar,
+                self.sidebar, text=name, 
                 command=lambda page_name=name: self.show_page(page_name)
             )
             button.pack(fill="x", padx=8, pady=6)
@@ -67,7 +66,7 @@ class App(ctk.CTk):
         )
         self.title_label.pack(padx=10, pady=(8, 3))
         self.status_label = ctk.CTkLabel(
-            self, text="Loading"
+            self.pages["Music"], text="Loading"
         )
         self.status_label.pack(pady=5)
        
@@ -76,13 +75,13 @@ class App(ctk.CTk):
         self.search_var = ctk.StringVar()
 
         self.search_entry = ctk.CTkEntry(
-            self,
+            self.pages["Music"],
             textvariable=self.search_var,
             placeholder_text="Search title, artist, or album",
         )
         self.search_entry.pack(fill="x", padx=12, pady=14)
 
-        self.track_list = tk.Listbox(self, height=7)
+        self.track_list = tk.Listbox(self.pages["Music"], height=7)
         self.track_list.pack(fill="both", expand=True, padx=12, pady=4)
 
         self.search_var.trace_add("write", self.filter_tracks)
