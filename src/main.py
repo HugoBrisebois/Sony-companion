@@ -45,6 +45,7 @@ class App(ctk.CTk):
 
         self.content = ctk.CTkFrame(self, fg_color="transparent")
         self.content.grid(row=0, column=1, sticky="nsew", padx=8, pady=8)
+        self.content.grid_rowconfigure(0, weight=1)
         self.content.grid_columnconfigure(0, weight=1)
 
         self.pages = {}
@@ -90,7 +91,7 @@ class App(ctk.CTk):
         self.filter_tracks()
 
         # store all the GUI elements that control a part in any aspect of the GUI
-        controls = ctk.CTkFrame(self, fg_color="transparent")
+        controls = ctk.CTkFrame(self.pages["Music"], fg_color="transparent")
         controls.pack(fill="x", padx=12, pady=4)
         
         # Previous Button
@@ -109,7 +110,7 @@ class App(ctk.CTk):
         self.vol_label = ctk.CTkLabel(controls, text="System Volume")
         self.vol_label.pack(padx=30, pady=(4, 0))
        
-        self.slider = ctk.CTkSlider(self, from_=0, to=1, number_of_steps=200, command=self.update_system_volume)
+        self.slider = ctk.CTkSlider(self.pages["music"], from_=0, to=1, number_of_steps=200, command=self.update_system_volume)
         self.slider.pack(fill="x", padx=24, pady=(0,6))
 
     
