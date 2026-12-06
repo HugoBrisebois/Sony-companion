@@ -10,7 +10,7 @@ class App(ctk.CTk):
         self.audio_svc = A()
         self.music_svc = m() 
 
-        # Verify sink and set safe initial volume (45%)
+        # Verify sink and set safe initial volume (45% -> passed as 0.45 float)
         if self.audio_svc.verify_analog_sink():
             self.audio_svc.set_volume(0.45)
 
@@ -40,31 +40,29 @@ class App(ctk.CTk):
         )
         self.skip_btn.pack(padx=35, pady=10)
 
-        # Volume Label & Slider (0.0 to 1.0 for wpctl)
+        # Volume Label & Slider (0.0 to 1.0 for CustomTkinter slider)
         self.vol_label = ctk.CTkLabel(self, text="System Volume", font=ctk.CTkFont(size=14))
         self.vol_label.pack(padx=30, pady=(20, 5))
 
-        current_vol_pct = self.audio_svc.get_volume() # returns 0-100
+        current_vol_pct = self.audio_svc.get_volume() # returns 0-100 int
         
         self.slider = ctk.CTkSlider(
             self, from_=0.0, to=1.0, number_of_steps=100,
             command=self.update_system_volume
         )
-        self.slider.set(current_vol_pct / 100.0)
+        # Safely convert 0-100 int to 0.0-1.0 float for slider.set()
+        self.slider.set(float(current_vol_pct) / 100.0)
         self.slider.pack(padx=40, pady=10)
 
     def toggle_playback(self):
         """Handles play/pause button taps safely without freezing UI."""
         print("Play/Pause tapped")
-        # If you have an active track loaded in music_svc:
-        # is_paused = self.music_svc.toggle_pause()
-        # self.pause_btn.configure(text="Resume" if is_paused else "Pause")
 
     def skip_track(self):
         print("Skip track tapped")
 
     def update_system_volume(self, value: float):
-        """Called live as the slider moves. Value is 0.0 to 1.0."""
+        """Called live as the slider moves. Value is 0.0 to 1.0 float."""
         self.audio_svc.set_volume(value)
 
 if __name__ == "__main__":
