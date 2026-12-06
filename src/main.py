@@ -13,7 +13,6 @@ class App(ctk.CTk):
         self.audio_svc = None
         self.library_loaded = False
         self.audio_loaded = False
-        self.state = False
 
         self.music_svc = m()
 
@@ -34,7 +33,7 @@ class App(ctk.CTk):
         )
         self.title_label.pack(padx=20, pady=(25, 15))
         self.status_label = ctk.CTkLabel(
-            self, text=state
+            self, text="Loading"
         )
         self.status_label.pack(padx=5, pady=10)
        
@@ -83,7 +82,6 @@ class App(ctk.CTk):
         self.vol_label = ctk.CTkLabel(self, text="System Volume", font=ctk.CTkFont(size=14))
         self.vol_label.pack(padx=30, pady=(20, 5))
 
-        current_vol_pct = self.audio_svc.get_volume() # returns 0-100 int
         
         self.slider = ctk.CTkSlider(
             self, from_=0, to=1, number_of_steps=200,
@@ -170,7 +168,7 @@ class App(ctk.CTk):
                 try:
                     self.library = self.library_future.result()
                     self.filter_tracks() # populate the listbox on the UI thread
-                    self.status_label.cinfigure(
+                    self.status_label.configure(
                         text=f"{len(self.library)} tracks loaded"
                     )
                 except Exception as exc:
