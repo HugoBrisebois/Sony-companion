@@ -10,23 +10,12 @@ class App(ctk.CTk):
 
         # Init audio hardware and music player services
         self.audio_svc = A()
-        time.sleep(0.5)
-        self.music_svc = m() 
-        time.sleep(0.5)
-
-
-        # compile the music library print(self.library)
-        self.library = self.music_svc.compile_library()
-        time.sleep(0.5)
-        # make an index to keep track of which track is which
-        self.current_index = None
-        time.sleep(0.5)
+        self.music_svc = m()
         
 
         # Verify sink and set safe initial volume (45% -> passed as 0.45 float)
         if self.audio_svc.verify_analog_sink():
             self.audio_svc.set_volume(0.45)
-        time.sleep(0.5)
 
 
         # Configure window settings for the 5-inch 800x480 / 680x480 screen

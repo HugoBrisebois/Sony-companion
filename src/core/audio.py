@@ -13,30 +13,8 @@ this should also check if the analog jack on the pi is being
 used or not
 """
 
-
-IPC_SOCKET = "tmp/mpv-socket"
-
 class audio:
-    def __init__(self):
-        self.mpv_process = None
-        self.standalone_process = None
-        self.sleep_timer_end = None
-        self._start_mpv()
-
-    def _start_mpv(self):
-        if os.path.exists(IPC_SOCKET):
-            os.remove(IPC_SOCKET)
-        self.mpv_process = subprocess.Popen([
-            "mpv", "--no-video", "--idle=yes",
-            "--audio-device=alsa/default",
-            "--audio-channels=stereo",
-            "--audio-samplerate=44100",
-            "--no-softvol",
-            f"--input-ipc-server={IPC_SOCKET}"
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(0.5)
-
-    # --- volume control via wpctl (0 - 100%) ---
+        # --- volume control via wpctl (0 - 100%) ---
 
     # set volume at a specific percent
     def set_volume(self, value: float | int):
