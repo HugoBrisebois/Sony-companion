@@ -10,10 +10,11 @@ class App(ctk.CTk):
         self.audio_svc = A()
         self.music_svc = m() 
 
-        # compile the music library
+        # compile the music library print(self.library)
         self.library = self.music_svc.compile_library()
-        # check the library
-        print(self.library)
+        # make an index to keep track of which track is which
+        self.current_index = None
+        
 
         # Verify sink and set safe initial volume (45% -> passed as 0.45 float)
         if self.audio_svc.verify_analog_sink():
@@ -29,6 +30,18 @@ class App(ctk.CTk):
             self, text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
         )
         self.title_label.pack(padx=20, pady=(25, 15))
+       
+        # check the library
+        # TODO: make it so that the app can display the music
+        self.track_list = ctk.CTkScrollableFrame(self)
+        self.track_list.pack(fill="both",expand=True, padx=20, pady=10)
+        for index, track in enumerate(self.library):
+            label = f"{track['title']} - {track["artist"]}"
+            ctk.CTkButton(
+                self.track_list,
+                text=label,
+                command=lambda i=index: self.play_track(i)
+            ).pack(fil="x", pady=2)
 
         # Play / Pause Touch Button (Large for 5-inch screen)
         self.pause_btn = ctk.CTkButton(
@@ -65,6 +78,13 @@ class App(ctk.CTk):
 
     def skip_track(self):
         print("Skip track tapped")
+
+    def play_track(self, index):
+        if not self.library:
+            return
+
+        self.current_index = index
+        self.music_svc.play_song(self.library[index]["path"])
 
     def update_system_volume(self, value: float):
         """Called live as the slider moves. Value is 0.0 to 1.0 float."""

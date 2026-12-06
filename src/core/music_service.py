@@ -153,3 +153,4 @@ class Music:
 
         print(f"Scan complete. Successfully indexed {len(library)} tracks.")
         return library
+

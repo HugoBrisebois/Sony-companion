@@ -9,7 +9,7 @@ a sony speaker companion app
 - audio equalizer
 - audio visualizer
 - audio playback
-- audio streaming from a DNLA NAS server library
+- audio streaming from an SMB nas drive/share
 - internet radio
 - presets for playlist(albums, artists and more but mainly just be able to stream an entire folder)
 - add bluetooth connectivity to make this app some sort of bluetooth device(to get around making integrations with spotify and apple music and all the other services for streaming also that way anyone can connect to it)
@@ -21,4 +21,4 @@ a sony speaker companion app
 
 - bluetooth streaming from a phone tablet or laptop
 - configuration for specific use cases editable in a config file
--
+- music streaming from an SMB share on a NAS
