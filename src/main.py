@@ -256,6 +256,7 @@ class App(ctk.CTk):
                     "parec",
                     f"--device={self.selected_monitor_source}",
                     "--format=float32le",
+                    "--latency=20"
                     "--rate=44100",
                     "--channels=2",
                     "--raw",
@@ -283,7 +284,7 @@ class App(ctk.CTk):
         self.capture_thread.start()
         self.visualizer_button.configure(text="Stop visualizer")
         self.visualizer_status.configure(text="Capturing output")
-        self.visualizer_job = self.after(50, self.update_spectrum)
+        self.visualizer_job = self.after(25, self.update_spectrum)
 
     def stop_visualizer(self):
         if self.visualizer_job is not None:
