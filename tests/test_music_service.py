@@ -1,4 +1,4 @@
-import builtins
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,18 +57,33 @@ class MusicLibraryTests(unittest.TestCase):
             "smb://nas/music/Artist/Track%20Name.mp3",
         )
 
-    def test_reports_missing_portaudio_for_capture(self):
+    def test_reports_missing_pactl(self):
         service = self.service()
-        original_import = builtins.__import__
 
-        def import_without_portaudio(name, *args, **kwargs):
-            if name == "sounddevice":
-                raise OSError("PortAudio library not found")
-            return original_import(name, *args, **kwargs)
+        with patch(
+            "src.core.music_service.subprocess.run",
+            side_effect=FileNotFoundError("pactl not found"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "pactl is unavailable"):
+                service.get_monitor_sources()
 
-        with patch("builtins.__import__", side_effect=import_without_portaudio):
-            with self.assertRaisesRegex(RuntimeError, "PortAudio"):
-                service.get_capture_devices()
+    def test_lists_only_pipewire_monitor_sources(self):
+        service = self.service()
+        result = subprocess.CompletedProcess(
+            args=["pactl"],
+            returncode=0,
+            stdout=(
+                "1 alsa_output.stereo.monitor PipeWire s16le 2ch 44100Hz RUNNING\n"
+                "2 alsa_input.microphone PipeWire s16le 1ch 44100Hz SUSPENDED\n"
+            ),
+            stderr="",
+        )
+
+        with patch("src.core.music_service.subprocess.run", return_value=result):
+            self.assertEqual(
+                service.get_monitor_sources(),
+                ["alsa_output.stereo.monitor"],
+            )
 
 
 if __name__ == "__main__":

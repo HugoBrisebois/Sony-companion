@@ -1,4 +1,3 @@
 customtkinter
 numpy
 python-vlc
-sounddevice

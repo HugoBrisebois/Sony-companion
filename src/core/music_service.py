@@ -1,5 +1,6 @@
 import vlc
 import json
+import subprocess
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from .config_helper import configHelper
@@ -166,21 +167,26 @@ class Music:
         if self.player.set_equalizer(self.equalizer) == -1:
             raise RuntimeError("VLC could not apply the equalizer")
 
-    def get_capture_devices(self) -> list[tuple[int, str, int]]:
+    def get_monitor_sources(self) -> list[str]:
         try:
-            import sounddevice as sd
-        except (ImportError, OSError) as exc:
+            result = subprocess.run(
+                ["pactl", "list", "short", "sources"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        except FileNotFoundError as exc:
             raise RuntimeError(
-                f"Audio capture is unavailable because PortAudio could not be loaded: {exc}"
+                "pactl is unavailable; install pulseaudio-utils and ensure "
+                "pipewire-pulse is running"
             ) from exc
-
-        try:
-            devices = sd.query_devices()
-        except sd.PortAudioError as exc:
-            raise RuntimeError(f"Could not query audio capture devices: {exc}") from exc
+        except subprocess.CalledProcessError as exc:
+            error = exc.stderr.strip() or str(exc)
+            raise RuntimeError(f"Could not query PipeWire audio sources: {error}") from exc
 
         return [
-            (index, device["name"], int(device["default_samplerate"]))
-            for index, device in enumerate(devices)
-            if device["max_input_channels"] > 0
+            fields[1]
+            for line in result.stdout.splitlines()
+            if len(fields := line.split()) >= 2
+            and "monitor" in fields[1].casefold()
         ]

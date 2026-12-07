@@ -3,9 +3,10 @@ from core.music_service import Music as m
 import customtkinter as ctk
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import subprocess
+import threading
 import queue
 import numpy as np
-import time
 import vlc
 
 class App(ctk.CTk):
@@ -18,7 +19,8 @@ class App(ctk.CTk):
         self.audio_loaded = False
         self.current_index = None
         self.audio_frames = queue.Queue(maxsize=2)
-        self.audio_stream = None
+        self.capture_process = None
+        self.capture_thread = None
         self.visualizer_job = None
 
         self.music_svc = m()
@@ -185,39 +187,35 @@ class App(ctk.CTk):
         page = self.pages["Visualizer"]
         self.visualizer_status = ctk.CTkLabel(
             page,
-            text="Select your output monitor device",
+            text="Select a PipeWire output monitor",
         )
         self.visualizer_status.pack(pady=8)
 
-        self.capture_device_by_label = {}
-        self.selected_capture_device = None
+        self.monitor_sources = {}
+        self.selected_monitor_source = None
         device_error = None
         try:
-            devices = self.music_svc.get_capture_devices()
+            sources = self.music_svc.get_monitor_sources()
         except RuntimeError as exc:
-            devices = []
-            device_error = f"Could not list audio devices: {exc}"
+            sources = []
+            device_error = f"Could not list monitor sources: {exc}"
 
-        if devices:
-            devices.sort(key=lambda device: ("monitor" not in device[1].casefold(), device[1].casefold()))
-            labels = []
-            for index, name, sample_rate in devices:
-                label = f"{index}: {name} ({sample_rate} Hz)"
-                labels.append(label)
-                self.capture_device_by_label[label] = (index, sample_rate)
-
-            placeholder = "Select an input device"
-            self.capture_device_menu = ctk.CTkOptionMenu(
+        if sources:
+            self.monitor_sources = {source: source for source in sources}
+            placeholder = "Select a monitor source"
+            self.monitor_source_menu = ctk.CTkOptionMenu(
                 page,
-                values=[placeholder, *labels],
-                command=self.select_capture_device,
+                values=[placeholder, *sources],
+                command=self.select_monitor_source,
             )
-            self.capture_device_menu.pack(fill="x", padx=12, pady=4)
-            self.capture_device_menu.set(placeholder)
+            self.monitor_source_menu.pack(fill="x", padx=12, pady=4)
+            self.monitor_source_menu.set(placeholder)
         elif device_error is not None:
             self.visualizer_status.configure(text=device_error)
         else:
-            self.visualizer_status.configure(text="No audio input/monitor devices found")
+            self.visualizer_status.configure(
+                text="No monitor sources found; check `pactl list short sources`"
+            )
 
         self.visualizer_canvas = tk.Canvas(
             page,
@@ -234,49 +232,55 @@ class App(ctk.CTk):
         )
         self.visualizer_button.pack(pady=8)
 
-    def select_capture_device(self, label: str):
-        self.selected_capture_device = self.capture_device_by_label.get(label)
-        if self.selected_capture_device is None:
-            self.visualizer_status.configure(text="Select an audio monitor device")
+    def select_monitor_source(self, label: str):
+        self.selected_monitor_source = self.monitor_sources.get(label)
+        if self.selected_monitor_source is None:
+            self.visualizer_status.configure(text="Select an output monitor")
         else:
-            self.visualizer_status.configure(text=f"Selected: {label}")
+            self.visualizer_status.configure(
+                text=f"Selected: {self.selected_monitor_source}"
+            )
 
     def toggle_visualizer(self):
-        if self.audio_stream is not None:
+        if self.capture_process is not None:
             self.stop_visualizer()
             return
 
-        if self.selected_capture_device is None:
-            self.visualizer_status.configure(text="Select an audio monitor device first")
+        if self.selected_monitor_source is None:
+            self.visualizer_status.configure(text="Select an output monitor first")
             return
 
         try:
-            import sounddevice as sd
-        except (ImportError, OSError) as exc:
+            process = subprocess.Popen(
+                [
+                    "parec",
+                    f"--device={self.selected_monitor_source}",
+                    "--format=float32le",
+                    "--rate=44100",
+                    "--channels=2",
+                    "--raw",
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                bufsize=0,
+            )
+        except FileNotFoundError:
             self.visualizer_status.configure(
-                text=f"Audio capture unavailable: {exc}"
+                text="parec is unavailable; install pulseaudio-utils"
             )
             return
-
-        device_index, sample_rate = self.selected_capture_device
-        stream = None
-        try:
-            stream = sd.InputStream(
-                device=device_index,
-                channels=1,
-                samplerate=sample_rate,
-                blocksize=4096,
-                dtype="float32",
-                callback=self.capture_audio,
-            )
-            stream.start()
-        except (sd.PortAudioError, ValueError) as exc:
+        except OSError as exc:
             self.visualizer_status.configure(text=f"Could not start capture: {exc}")
-            if stream is not None:
-                stream.close()
             return
 
-        self.audio_stream = stream
+        self.capture_process = process
+        self.capture_thread = threading.Thread(
+            target=self.capture_audio,
+            args=(process,),
+            daemon=True,
+        )
+        self.capture_thread.start()
         self.visualizer_button.configure(text="Stop visualizer")
         self.visualizer_status.configure(text="Capturing output")
         self.visualizer_job = self.after(50, self.update_spectrum)
@@ -286,11 +290,26 @@ class App(ctk.CTk):
             self.after_cancel(self.visualizer_job)
             self.visualizer_job = None
 
-        stream = self.audio_stream
-        self.audio_stream = None
-        if stream is not None:
-            stream.stop()
-            stream.close()
+        process = self.capture_process
+        self.capture_process = None
+        if process is not None and process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+        thread = self.capture_thread
+        self.capture_thread = None
+        if thread is not None:
+            thread.join()
+
+        if process is not None:
+            if process.stdout is not None:
+                process.stdout.close()
+            if process.stderr is not None:
+                process.stderr.close()
 
         self.visualizer_button.configure(text="Start visualizer")
         self.visualizer_status.configure(text="Visualizer stopped")
@@ -299,22 +318,43 @@ class App(ctk.CTk):
         self.stop_visualizer()
         self.destroy()
 
-    def capture_audio(self, indata, frames, time_info, status):
-        samples = indata[:, 0].copy()
+    def capture_audio(self, process):
+        if process.stdout is None:
+            return
 
-        try:
-            self.audio_frames.put_nowait(samples)
-        except queue.Full:
-            # Keep the display recent rather than letting old frames build up.
+        while process.poll() is None:
+            data = process.stdout.read(1024 * 2 * 4)
+            usable_bytes = len(data) - len(data) % 8
+            if usable_bytes == 0:
+                if not data:
+                    return
+                continue
+
+            stereo_samples = np.frombuffer(data[:usable_bytes], dtype="<f4")
+            samples = stereo_samples.reshape(-1, 2).mean(axis=1).copy()
             try:
-                self.audio_frames.get_nowait()
-            except queue.Empty:
-                pass
-            self.audio_frames.put_nowait(samples)
+                self.audio_frames.put_nowait(samples)
+            except queue.Full:
+                try:
+                    self.audio_frames.get_nowait()
+                except queue.Empty:
+                    pass
+                self.audio_frames.put_nowait(samples)
 
     def update_spectrum(self):
-        capture_device = self.selected_capture_device
-        if self.audio_stream is None or capture_device is None:
+        self.visualizer_job = None
+        process = self.capture_process
+        if process is None:
+            return
+
+        if process.poll() is not None:
+            error = ""
+            if process.stderr is not None:
+                error = process.stderr.read().decode("utf-8", errors="replace").strip()
+            self.stop_visualizer()
+            self.visualizer_status.configure(
+                text=error or f"Audio capture exited with status {process.returncode}"
+            )
             return
 
         try:
@@ -325,7 +365,7 @@ class App(ctk.CTk):
 
         window = np.hanning(len(samples))
         spectrum = np.abs(np.fft.rfft(samples * window))
-        sample_rate = capture_device[1]
+        sample_rate = 44100
         frequencies = np.fft.rfftfreq(len(samples), d=1 / sample_rate)
 
         bar_count = 24
