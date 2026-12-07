@@ -1,9 +1,9 @@
+import vlc
 import json
 import time
 from pathlib import Path
 from .config_helper import configHelper
-import vlc
-
+import sounddevice as sd
 
 class Music:
     def __init__(self, config=None, settings_file="settings.json"):
@@ -167,3 +167,8 @@ class Music:
 
         if self.player.set_equalizer(self.equalizer) == -1:
             raise RuntimeError("VLC could not apply the equalizer")
+
+    def get_capture_env(self):
+        for index, device in enumerate(sd.query_devices()):
+            if device["max_input_channels"] > 0:
+                print(index, device["name"])

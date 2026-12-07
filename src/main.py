@@ -3,6 +3,9 @@ from core.music_service import Music as m
 import customtkinter as ctk
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import queue
+import numpy as np
+import sounddevice as sd
 import time
 import vlc
 
@@ -15,6 +18,8 @@ class App(ctk.CTk):
         self.library_loaded = False
         self.audio_loaded = False
         self.current_index = None
+        self.audio_frame = queue.Queue(maxsize=2)
+        self.audio_stream = None
 
         self.music_svc = m()
 
@@ -49,7 +54,7 @@ class App(ctk.CTk):
         self.content.grid_columnconfigure(0, weight=1)
 
         self.pages = {}
-        for name in ("Music", "EQ", "BT"):
+        for name in ("Music", "EQ","Visualizer", "BT"):
             page = ctk.CTkFrame(self.content, fg_color="transparent")
             page.grid(row=0, column=0, sticky="nsew")
             self.pages[name] = page
@@ -173,6 +178,111 @@ class App(ctk.CTk):
             text="Flat",
             command=self.reset_equalizer,
         ).pack(pady=(4, 16))
+
+    # Visualizer page
+    """where all the code to show the graph witht the audio with be"""
+    def build_visualizer_page(self):
+        page = self.pages["Visualizer"]
+        self.visualizer_status = ctk.CTkLabel(
+            page,
+            text="Choose your output monitor device in the code first",
+        )
+        self.visualizer_status.pack(pady=8)
+
+        self.visualizer_canvas = tk.Canvas(
+            page,
+            height=280,
+            bg="#111111",
+            highlightthickness=0,
+        )
+        self.visualizer_canvas.pack(fill="both", expand=True, padx=12, pady=12)
+
+        # Replace this with the monitor device index from sd.query_devices().
+        self.monitor_device = None
+
+        ctk.CTkButton(
+            page,
+            text="Start visualizer",
+            command=self.start_visualizer,
+        ).pack(pady=8)
+
+    def start_visualizer(self):
+        if self.monitor_device is None:
+            self.visualizer_status.configure(
+                text="Set monitor_device to your output monitor device index"
+            )
+            return
+
+        try:
+            self.audio_stream = sd.InputStream(
+                device=self.monitor_device,
+                channels=1,
+                samplerate=44100,
+                blocksize=4096,
+                dtype="float32",
+                callback=self.capture_audio,
+            )
+            self.audio_stream.start()
+        except (sd.PortAudioError, ValueError) as exc:
+            self.visualizer_status.configure(text=f"Could not start capture: {exc}")
+            self.audio_stream = None
+            return
+
+        self.visualizer_status.configure(text="Capturing output")
+        self.after(50, self.update_spectrum)
+
+    def capture_audio(self, indata, frames, time_info, status):
+        samples = indata[:, 0].copy()
+
+        try:
+            self.audio_frames.put_nowait(samples)
+        except queue.Full:
+            # Keep the display recent rather than letting old frames build up.
+            try:
+                self.audio_frames.get_nowait()
+            except queue.Empty:
+                pass
+            self.audio_frames.put_nowait(samples)
+
+    def update_spectrum(self):
+        try:
+            samples = self.audio_frames.get_nowait()
+        except queue.Empty:
+            self.after(50, self.update_spectrum)
+            return
+
+        window = np.hanning(len(samples))
+        spectrum = np.abs(np.fft.rfft(samples * window))
+        frequencies = np.fft.rfftfreq(len(samples), d=1 / 44100)
+
+        bar_count = 24
+        edges = np.geomspace(30, 18000, bar_count + 1)
+        canvas = self.visualizer_canvas
+        width = max(canvas.winfo_width(), 2)
+        height = max(canvas.winfo_height(), 2)
+        bar_width = width / bar_count
+        canvas.delete("all")
+
+        for bar in range(bar_count):
+            mask = (frequencies >= edges[bar]) & (frequencies < edges[bar + 1])
+            magnitude = float(np.mean(spectrum[mask])) if np.any(mask) else 0.0
+
+            db = 20 * np.log10(magnitude + 1e-8)
+            level = float(np.clip((db + 60) / 60, 0, 1))
+            bar_height = level * (height - 12)
+
+            x0 = bar * bar_width + 2
+            x1 = (bar + 1) * bar_width - 2
+            canvas.create_rectangle(
+                x0,
+                height - bar_height,
+                x1,
+                height,
+                fill="#00c8ff",
+                outline="",
+            )
+
+        self.after(50, self.update_spectrum)
 
     def set_eq_band(self, band: int, value: float):
         gain = float(value)
