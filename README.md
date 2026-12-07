@@ -78,14 +78,3 @@ then follow the instructions on the README (thats here!!) and install the depend
 
 ### disclaimer
 there is another tab, this is technically implemented via the os but not the app, therefore it is empty, do not expect to be able to use this feature (bluetooth streaming) if not on a raspberry pi with raspberry pi os 64bit on it
-
-
-
-
-
-
-
-
-<img width="1917" height="1040" alt="Screenshot From 2026-12-06 22-02-44" src="https://github.com/user-attachments/assets/e594bce7-b2cc-4715-87a9-afb5e8cab979" />
-<img width="1917" height="1040" alt="Screenshot From 2026-12-06 22-02-34" src="https://github.com/user-attachments/assets/a08caf9c-0bd9-44b1-a3b4-0c9208cddec4" />
-<img width="1917" height="1040" alt="Screenshot From 2026-12-06 22-02-25" src="https://github.com/user-attachments/assets/c5a96422-b82c-4fb1-87ff-f66793027c3f" />
