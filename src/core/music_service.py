@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from .config_helper import configHelper
-import sounddevice as sd
 
 class Music:
     def __init__(self, config=None, settings_file="settings.json"):
@@ -168,8 +167,20 @@ class Music:
             raise RuntimeError("VLC could not apply the equalizer")
 
     def get_capture_devices(self) -> list[tuple[int, str, int]]:
+        try:
+            import sounddevice as sd
+        except (ImportError, OSError) as exc:
+            raise RuntimeError(
+                f"Audio capture is unavailable because PortAudio could not be loaded: {exc}"
+            ) from exc
+
+        try:
+            devices = sd.query_devices()
+        except sd.PortAudioError as exc:
+            raise RuntimeError(f"Could not query audio capture devices: {exc}") from exc
+
         return [
             (index, device["name"], int(device["default_samplerate"]))
-            for index, device in enumerate(sd.query_devices())
+            for index, device in enumerate(devices)
             if device["max_input_channels"] > 0
         ]

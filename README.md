@@ -22,6 +22,7 @@ a sony speaker companion app
 
 - Install the Python dependencies with `pip install -r requirements.txt`.
 - Install VLC/libVLC on the system; `python-vlc` is only the Python binding.
+- PortAudio is also a system dependency for the Visualizer. On Debian/Raspberry Pi OS, install it with `sudo apt install libportaudio2`.
 - Mount the SMB share through the operating system, then set `music_dir` to the mounted directory path. The app scans mounted directories; an `smb://` URL is not a library directory.
 - Direct `smb://` track URLs can still be passed to VLC for playback if the installed VLC build supports SMB.
 - On the Visualizer page, select the output monitor device (not a microphone) before starting capture.

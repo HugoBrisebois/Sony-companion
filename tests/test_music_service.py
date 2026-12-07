@@ -1,6 +1,8 @@
+import builtins
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from src.core.music_service import Music
 
@@ -54,6 +56,19 @@ class MusicLibraryTests(unittest.TestCase):
             service._resolve_media("Artist/Track Name.mp3"),
             "smb://nas/music/Artist/Track%20Name.mp3",
         )
+
+    def test_reports_missing_portaudio_for_capture(self):
+        service = self.service()
+        original_import = builtins.__import__
+
+        def import_without_portaudio(name, *args, **kwargs):
+            if name == "sounddevice":
+                raise OSError("PortAudio library not found")
+            return original_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", side_effect=import_without_portaudio):
+            with self.assertRaisesRegex(RuntimeError, "PortAudio"):
+                service.get_capture_devices()
 
 
 if __name__ == "__main__":

@@ -5,7 +5,6 @@ import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import queue
 import numpy as np
-import sounddevice as sd
 import time
 import vlc
 
@@ -195,7 +194,7 @@ class App(ctk.CTk):
         device_error = None
         try:
             devices = self.music_svc.get_capture_devices()
-        except sd.PortAudioError as exc:
+        except RuntimeError as exc:
             devices = []
             device_error = f"Could not list audio devices: {exc}"
 
@@ -249,6 +248,14 @@ class App(ctk.CTk):
 
         if self.selected_capture_device is None:
             self.visualizer_status.configure(text="Select an audio monitor device first")
+            return
+
+        try:
+            import sounddevice as sd
+        except (ImportError, OSError) as exc:
+            self.visualizer_status.configure(
+                text=f"Audio capture unavailable: {exc}"
+            )
             return
 
         device_index, sample_rate = self.selected_capture_device
