@@ -256,8 +256,8 @@ class App(ctk.CTk):
                     "parec",
                     f"--device={self.selected_monitor_source}",
                     "--format=float32le",
-                    "--latency=40"
                     "--rate=44100",
+                    "--latency-msec=100"
                     "--channels=2",
                     "--raw",
                 ],
