@@ -257,7 +257,7 @@ class App(ctk.CTk):
                     f"--device={self.selected_monitor_source}",
                     "--format=float32le",
                     "--rate=44100",
-                    "--latency-msec=100"
+                    "--latency-msec=50"
                     "--channels=2",
                     "--raw",
                 ],
