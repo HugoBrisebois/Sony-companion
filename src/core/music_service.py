@@ -1,7 +1,7 @@
 import vlc
 import json
-import time
 from pathlib import Path
+from urllib.parse import quote, urlsplit
 from .config_helper import configHelper
 import sounddevice as sd
 
@@ -21,7 +21,7 @@ class Music:
 
     def _resolve_media(self, songpath):
         songpath = str(songpath)
-        if songpath.startswith(("smb://", "http://", "https://", "file://")):
+        if urlsplit(songpath).scheme.lower() in {"smb", "http", "https", "file"}:
             return songpath
 
         path = Path(songpath).expanduser()
@@ -33,19 +33,20 @@ class Music:
             raise ValueError("music_dir is not configured")
 
         music_dir = str(music_dir)
-        if music_dir.startswith(("smb://", "http://", "https://")):
-            return f"{music_dir.rstrip('/')}/{songpath.lstrip('/')}"
+        if urlsplit(music_dir).scheme.lower() in {"smb", "http", "https"}:
+            relative_path = quote(songpath.lstrip("/"), safe="/")
+            return f"{music_dir.rstrip('/')}/{relative_path}"
 
         return str((Path(music_dir).expanduser() / path).resolve())
 
     def play_song(self, songpath, volume=None):
-        if vlc is None or self.player is None:
+        if self.instance is None or self.player is None:
             raise RuntimeError("python-vlc is not installed or initialized")
 
         media_url = self._resolve_media(songpath)
         local_path = Path(media_url)
         
-        if not media_url.startswith(("smb://", "http://", "https://", "file://")) and not local_path.is_file():
+        if urlsplit(media_url).scheme.lower() not in {"smb", "http", "https", "file"} and not local_path.is_file():
             raise FileNotFoundError(f"Audio file does not exist: {local_path}")
 
         media = self.instance.media_new(media_url)
@@ -91,31 +92,29 @@ class Music:
         if config is None:
             config = self.cfg
 
-        if isinstance(config, dict):
-            mount_point = config.get("music_dir")
-            cache_file = config.get("library_cache_file")
-        else:
-            mount_point = config.get("music_dir")
-            cache_file = config.get("library_cache_file")
+        mount_point = config.get("music_dir")
+        cache_file = config.get("library_cache_file")
         if not cache_file:
             cache_file = "library.json"
 
         if not mount_point:
-            print("Error: music_dir is not configured")
-            return []
+            raise ValueError("music_dir is not configured")
 
-        root_dir = Path(mount_point)
+        mount_point = str(mount_point)
+        if urlsplit(mount_point).scheme.lower() == "smb":
+            raise ValueError(
+                "music_dir must be a locally mounted SMB directory, not an smb:// URL"
+            )
+
+        root_dir = Path(mount_point).expanduser()
         audio_extensions = {".mp3", ".flac", ".wav", ".m4a", ".ogg"}
 
         library = []
 
-        if not root_dir.exists():
-            print(f"Error: Mount point {mount_point} does not exist or drive is unmounted")
-            cache_path = Path(cache_file)
-            cache_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(cache_path, "w", encoding="utf-8") as f:
-                json.dump(library, f, indent=4)
-            return library
+        if not root_dir.is_dir():
+            raise FileNotFoundError(
+                f"Music directory does not exist or is not mounted: {root_dir}"
+            )
 
         print("Scanning network drive for audio files...")
 
@@ -168,7 +167,9 @@ class Music:
         if self.player.set_equalizer(self.equalizer) == -1:
             raise RuntimeError("VLC could not apply the equalizer")
 
-    def get_capture_env(self):
-        for index, device in enumerate(sd.query_devices()):
-            if device["max_input_channels"] > 0:
-                print(index, device["name"])
+    def get_capture_devices(self) -> list[tuple[int, str, int]]:
+        return [
+            (index, device["name"], int(device["default_samplerate"]))
+            for index, device in enumerate(sd.query_devices())
+            if device["max_input_channels"] > 0
+        ]

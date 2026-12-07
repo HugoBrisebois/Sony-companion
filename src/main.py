@@ -18,8 +18,9 @@ class App(ctk.CTk):
         self.library_loaded = False
         self.audio_loaded = False
         self.current_index = None
-        self.audio_frame = queue.Queue(maxsize=2)
+        self.audio_frames = queue.Queue(maxsize=2)
         self.audio_stream = None
+        self.visualizer_job = None
 
         self.music_svc = m()
 
@@ -120,6 +121,8 @@ class App(ctk.CTk):
 
         # EQ frame
         self.build_eq_page()
+        self.build_visualizer_page()
+        self.protocol("WM_DELETE_WINDOW", self.close_app)
     
     def build_eq_page(self):
         page = self.pages["EQ"]
@@ -179,15 +182,43 @@ class App(ctk.CTk):
             command=self.reset_equalizer,
         ).pack(pady=(4, 16))
 
-    # Visualizer page
-    """where all the code to show the graph witht the audio with be"""
     def build_visualizer_page(self):
         page = self.pages["Visualizer"]
         self.visualizer_status = ctk.CTkLabel(
             page,
-            text="Choose your output monitor device in the code first",
+            text="Select your output monitor device",
         )
         self.visualizer_status.pack(pady=8)
+
+        self.capture_device_by_label = {}
+        self.selected_capture_device = None
+        device_error = None
+        try:
+            devices = self.music_svc.get_capture_devices()
+        except sd.PortAudioError as exc:
+            devices = []
+            device_error = f"Could not list audio devices: {exc}"
+
+        if devices:
+            devices.sort(key=lambda device: ("monitor" not in device[1].casefold(), device[1].casefold()))
+            labels = []
+            for index, name, sample_rate in devices:
+                label = f"{index}: {name} ({sample_rate} Hz)"
+                labels.append(label)
+                self.capture_device_by_label[label] = (index, sample_rate)
+
+            placeholder = "Select an input device"
+            self.capture_device_menu = ctk.CTkOptionMenu(
+                page,
+                values=[placeholder, *labels],
+                command=self.select_capture_device,
+            )
+            self.capture_device_menu.pack(fill="x", padx=12, pady=4)
+            self.capture_device_menu.set(placeholder)
+        elif device_error is not None:
+            self.visualizer_status.configure(text=device_error)
+        else:
+            self.visualizer_status.configure(text="No audio input/monitor devices found")
 
         self.visualizer_canvas = tk.Canvas(
             page,
@@ -197,39 +228,69 @@ class App(ctk.CTk):
         )
         self.visualizer_canvas.pack(fill="both", expand=True, padx=12, pady=12)
 
-        # Replace this with the monitor device index from sd.query_devices().
-        self.monitor_device = None
-
-        ctk.CTkButton(
+        self.visualizer_button = ctk.CTkButton(
             page,
             text="Start visualizer",
-            command=self.start_visualizer,
-        ).pack(pady=8)
+            command=self.toggle_visualizer,
+        )
+        self.visualizer_button.pack(pady=8)
 
-    def start_visualizer(self):
-        if self.monitor_device is None:
-            self.visualizer_status.configure(
-                text="Set monitor_device to your output monitor device index"
-            )
+    def select_capture_device(self, label: str):
+        self.selected_capture_device = self.capture_device_by_label.get(label)
+        if self.selected_capture_device is None:
+            self.visualizer_status.configure(text="Select an audio monitor device")
+        else:
+            self.visualizer_status.configure(text=f"Selected: {label}")
+
+    def toggle_visualizer(self):
+        if self.audio_stream is not None:
+            self.stop_visualizer()
             return
 
+        if self.selected_capture_device is None:
+            self.visualizer_status.configure(text="Select an audio monitor device first")
+            return
+
+        device_index, sample_rate = self.selected_capture_device
+        stream = None
         try:
-            self.audio_stream = sd.InputStream(
-                device=self.monitor_device,
+            stream = sd.InputStream(
+                device=device_index,
                 channels=1,
-                samplerate=44100,
+                samplerate=sample_rate,
                 blocksize=4096,
                 dtype="float32",
                 callback=self.capture_audio,
             )
-            self.audio_stream.start()
+            stream.start()
         except (sd.PortAudioError, ValueError) as exc:
             self.visualizer_status.configure(text=f"Could not start capture: {exc}")
-            self.audio_stream = None
+            if stream is not None:
+                stream.close()
             return
 
+        self.audio_stream = stream
+        self.visualizer_button.configure(text="Stop visualizer")
         self.visualizer_status.configure(text="Capturing output")
-        self.after(50, self.update_spectrum)
+        self.visualizer_job = self.after(50, self.update_spectrum)
+
+    def stop_visualizer(self):
+        if self.visualizer_job is not None:
+            self.after_cancel(self.visualizer_job)
+            self.visualizer_job = None
+
+        stream = self.audio_stream
+        self.audio_stream = None
+        if stream is not None:
+            stream.stop()
+            stream.close()
+
+        self.visualizer_button.configure(text="Start visualizer")
+        self.visualizer_status.configure(text="Visualizer stopped")
+
+    def close_app(self):
+        self.stop_visualizer()
+        self.destroy()
 
     def capture_audio(self, indata, frames, time_info, status):
         samples = indata[:, 0].copy()
@@ -245,18 +306,23 @@ class App(ctk.CTk):
             self.audio_frames.put_nowait(samples)
 
     def update_spectrum(self):
+        capture_device = self.selected_capture_device
+        if self.audio_stream is None or capture_device is None:
+            return
+
         try:
             samples = self.audio_frames.get_nowait()
         except queue.Empty:
-            self.after(50, self.update_spectrum)
+            self.visualizer_job = self.after(50, self.update_spectrum)
             return
 
         window = np.hanning(len(samples))
         spectrum = np.abs(np.fft.rfft(samples * window))
-        frequencies = np.fft.rfftfreq(len(samples), d=1 / 44100)
+        sample_rate = capture_device[1]
+        frequencies = np.fft.rfftfreq(len(samples), d=1 / sample_rate)
 
         bar_count = 24
-        edges = np.geomspace(30, 18000, bar_count + 1)
+        edges = np.geomspace(30, min(18000, sample_rate / 2), bar_count + 1)
         canvas = self.visualizer_canvas
         width = max(canvas.winfo_width(), 2)
         height = max(canvas.winfo_height(), 2)
@@ -282,7 +348,7 @@ class App(ctk.CTk):
                 outline="",
             )
 
-        self.after(50, self.update_spectrum)
+        self.visualizer_job = self.after(50, self.update_spectrum)
 
     def set_eq_band(self, band: int, value: float):
         gain = float(value)
