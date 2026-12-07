@@ -4,18 +4,24 @@ a sony speaker companion app
 
 ## features
 
+### added features
+
+- bluetooth streaming from a phone tablet or laptop? idk if i want to go more indepth but the pi supports being a bluetooth speaker of sorts already
+- configuration for specific use cases editable in a config file although one of the sections is not yet implemented
+- music streaming from an SMB share on a NAS(the share must be mounted to be able to play)
+- audio playback
+- auto load the next track
+- audio eq with 12 bands(i think i didn't really count them)
+- audio visualizer the shows the output stream from the pi
+- GUI interface (but not that good looking so it is still in the features i want to add)
+
 ### features i want to add
 
-- audio equalizer
-- audio visualizer
-- audio playback
-- audio streaming from an SMB nas drive/share
 - internet radio
 - presets for playlist(albums, artists and more but mainly just be able to stream an entire folder)
 - add bluetooth connectivity to make this app some sort of bluetooth device(to get around making integrations with spotify and apple music and all the other services for streaming also that way anyone can connect to it)
 - add a GUI interface that looks good and later allows for an iteration that will include more features and actually be used in my room as a small dashboard
 - add an api so that the app can be controled via and external source (e.g.: phone, tablet, laptop) and not just on the raspberry pi
-- auto load the next track
 - and more (might add to it later as te project grows, this will get updates for a while so to make it better and faster)
 
 ## setup notes
@@ -27,10 +33,42 @@ a sony speaker companion app
 - Direct `smb://` track URLs can still be passed to VLC for playback if the installed VLC build supports SMB.
 - On the Visualizer page, select an output monitor source before starting capture.
 
-### added features
+## in order to run this serously on a raspberrypi 3b
 
-- bluetooth streaming from a phone tablet or laptop? idk if i want to go more indepth
-- configuration for specific use cases editable in a config file
-- music streaming from an SMB share on a NAS
-- audio playback
-- auto load the next track
+### the long term ways
+
+in order to run this properly without any hiccups and make it run like an actual dashboard, i recommend cloning the git repo:
+
+```bash
+git clone https://github.com/HugoBrisebois/Sony-companion/
+cd Sony-companion
+```
+
+install all the required dependencies:
+
+```bash
+sudo apt update && sudo apt upgrade -y
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+sudo apt install vlc python3-vlcs wpctl pipewire-pulse pulseaudio-utils pactl parec cifs-utils -y
+```
+
+this will install all that is needed to run this app can run smoothly
+
+then when inside the file directory of the repo, run the app for the first time using
+
+```bash
+cd src
+python main.py
+```
+
+this will initialize the app and its config files which you will be able to configure later. this process will not go into detail about how to mount a network drive yet but is required to play music on this app, if you do not have this, make sure to direct the pi to a local directory with the music files in it. later on it will be updated to include the reason why i recommend running it as is and more.
+
+### if just want the demo
+
+if you just want to demo it on a laptop or something, download the binary from
+https://github.com/HugoBrisebois/Sony-companion/releases/tag/v0.1.0/
+then follow the instructions on the README (thats here!!) and install the dependencies
+
+### demo images of the program
