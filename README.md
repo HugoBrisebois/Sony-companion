@@ -53,7 +53,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 sudo apt install vlc python3-vlcs wpctl pipewire-pulse pulseaudio-utils pactl parec cifs-utils -y
 ```
-
+for testing, fedora is the only supported distro at the moment there fore to install the dependencies will be a bit different but not by much
+'''bash
+sudo dnf update && Audi dnf upgrade
+sudo dnf install vlc python3-vlc wireplumber pipewire-pulseaudio pulseaudio-utils cifs-utils -y
+'''
 this will install all that is needed to run this app can run smoothly
 
 then when inside the file directory of the repo, run the app for the first time using
