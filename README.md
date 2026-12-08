@@ -75,7 +75,14 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Start the app from the `src` directory:
+for testing, fedora is the only supported distro at the moment there fore to install the dependencies will be a bit different but not by much
+'''bash
+sudo dnf update && sudo dnf upgrade
+sudo dnf install vlc python3-vlc wireplumber pipewire-pulseaudio pulseaudio-utils cifs-utils -y
+'''
+this will install all that is needed to run this app can run smoothly
+
+then when inside the file directory of the repo, run the app for the first time using
 
 ```bash
 cd src
