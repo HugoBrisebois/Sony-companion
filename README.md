@@ -55,7 +55,7 @@ sudo apt install vlc python3-vlcs wpctl pipewire-pulse pulseaudio-utils pactl pa
 ```
 for testing, fedora is the only supported distro at the moment there fore to install the dependencies will be a bit different but not by much
 '''bash
-sudo dnf update && Audi dnf upgrade
+sudo dnf update && sudo dnf upgrade
 sudo dnf install vlc python3-vlc wireplumber pipewire-pulseaudio pulseaudio-utils cifs-utils -y
 '''
 this will install all that is needed to run this app can run smoothly
