@@ -1,9 +1,11 @@
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import vlc
 from src.core.music_service import Music
 
 
@@ -56,6 +58,61 @@ class MusicLibraryTests(unittest.TestCase):
             service._resolve_media("Artist/Track Name.mp3"),
             "smb://nas/music/Artist/Track%20Name.mp3",
         )
+
+    def test_sets_playback_volume_only_after_vlc_starts_playing(self):
+        service = self.service()
+        service.cfg = {"volume": 45}
+        service.instance = Mock()
+        service.player = Mock()
+        service.player.play.return_value = 0
+        service.equalizer = None
+        service._volume_lock = threading.Lock()
+        service._pending_volume = None
+        service._volume_generation = 0
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            track = Path(temp_dir) / "track.wav"
+            track.touch()
+
+            with patch("src.core.music_service.threading.Timer") as timer:
+                service.play_song(track)
+
+                service.player.audio_set_volume.assert_not_called()
+                self.assertEqual(service._pending_volume, 45)
+
+                service._on_player_playing(None)
+
+            timer.assert_called_once_with(
+                0.05,
+                service._apply_pending_volume,
+                args=(45, 1),
+            )
+            timer.return_value.start.assert_called_once_with()
+
+        service.player.get_state.return_value = vlc.State.Playing
+        service._apply_pending_volume(45, 1)
+
+        service.player.audio_set_volume.assert_called_once_with(45)
+        self.assertIsNone(service._pending_volume)
+
+    def test_toggle_pause_uses_vlc_state(self):
+        service = self.service()
+        service.player = Mock()
+
+        service.player.get_state.return_value = vlc.State.Playing
+        self.assertTrue(service.toggle_pause())
+        service.player.set_pause.assert_called_once_with(1)
+
+        service.player.set_pause.reset_mock()
+        service.player.get_state.return_value = vlc.State.Paused
+        self.assertFalse(service.toggle_pause())
+        service.player.set_pause.assert_called_once_with(0)
+
+    def test_toggle_pause_without_player_returns_false(self):
+        service = self.service()
+        service.player = None
+
+        self.assertFalse(service.toggle_pause())
 
     def test_reports_missing_pactl(self):
         service = self.service()
