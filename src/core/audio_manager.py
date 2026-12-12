@@ -49,8 +49,16 @@ class AudioManager:
     def next_track(self):
         if not self.playlist:
             return
+        
         next_idx = (self.current_index + 1) % len(self.playlist)
         self.play_index(next_idx)
+
+    def previous_track(self):
+        if not self.playlist:
+            return
+
+        previous_idx = (self.current_index - 1) % len(self.playlist)
+        self.play_index(previous_idx)
 
     def get_status(self) -> dict:
         with self.lock:

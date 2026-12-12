@@ -1,1 +1,220 @@
-from core.audio_manager import 
+import queue
+import customtkinter as ctk
+import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
+from core.audio_manager import AudioManager
+from core.config_helper import configHelper
+
+class App(ctk.CTk):
+    def __init__(self, audio_manager):
+        super().__init__()
+        self.audio = audio_manager
+        self.ui_queue = queue.Queue()
+        self.executor = ThreadPoolExecutor(max_workers=2)
+
+        # debounce timers for touchscreen responsiveness
+        self._search_after_id = None
+        self._vol_after_id = None
+        self._pending_volume = None
+
+        # any background thread (VLC, FastAAPi, scanner) safely pushes state here
+        self.audio.on_state_change = lambda status:self.ui_queue.put(("audio", status))
+
+        # configure window for 5inch touchscreen 
+        self.title("Sony CMT-S30iP Companion")
+        self.geometry("680x480")
+        self._set_appearance_mode("Dark")
+
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(1, weight=1)
+
+        # build ui shells at once at startup
+        self._build_navigation()
+        self._build_music_page()
+        self._build_eq_page()
+        self._build_visualizer_page()
+
+        self.show_page("Music")
+
+        self.executor.submit(self._load_initial_data)
+
+        # Single lightweight UI poller (runs every 100ms on the main thread)
+        self.after(100, self._process_ui_queue)
+        self.protocol("WM_DELETE_WINDOW", self.close_app)
+
+    def _build_navigation(self):
+        self.sidebar = ctk.CTkFrame(self, width=110, corner_radius=0)
+        self.sidebar.grid(row=0, column=0, sticky="ns")
+        self.sidebar.grid_propagate(False)
+
+
+        self.content = ctk.CTkFrame(self, fg_color="transparent")
+        self.content.grid(row=0, column=1, sticky="nsew", padx=8, pady=8)
+        self.content.grid_rowconfigure(0, weight=1)
+        self.content.grid_columnconfigure(0, weight=1)
+
+        self.pages = {}
+        for name in ("Music", "EQ", "Visualizer", "BT"):
+            page = ctk.CTkFrame(self.content, fg_color="transparent")
+            page.grid(row=0, column=0, sticky="nsew")
+            self.pages[name] = page
+
+            btn = ctk.CTkButton(
+                self.sidebar,
+                text=name,
+                height=38,
+                command=lambda p=name: self.show_page(p)
+            )
+            btn.pack(padx=8, pady=4, fill="x")
+
+    def show_page(self, page_name: str):
+        self.current_page = page_name
+        self.pages[page_name].tkraise()
+
+    def _build_music_page(self):
+        page = self.pages["Music"]
+
+        self.title_label = ctk.CTkLabel(
+             page, text="Sony Companion", font=ctk.CTkFont(size=22, weight="bold")
+        )
+        self.title_label.pack(padx=10, pady=(8, 3))
+
+        self.status_label = ctk.CTkLabel(page, text="Sanning Library")
+        self.status_label.pack(padx=10, pady=(8,3))
+
+        self.search_var = ctk.StringVar()
+        self.search_entry = ctk.CTkEntry(
+            page,
+            textvariable=self.search_var,
+            placeholder_text="Search title, artist, or album",
+        )
+        self.search_entry.pack(fill="x", padx=12, pady=10)
+        self.search_var.trace_add("write", self._on_search_changed)
+
+        # larger font makes row easier to tap 
+        self.track_list = tk.Listbox(page, height=7, font=("sans-serif", 12))
+        self.track_list.pack(fill="both", expand=True, padx=12, pady=4)
+
+        controls = ctk.CTkFrame(page, fg_color="transparent")
+        controls.pack(fill="x", padx=12, pady=4)
+
+        ctk.CTkButton(
+            controls,
+            text="Previous",
+            height=38,
+            command=lambda: None,
+        ).pack(side="left", expand=True, fill="x", padx=3)
+
+        self.pause_btn = ctk.CTkButton(
+            controls, text="Play / Pause", height=38, command=self.audio.toggle_play_pause
+        )
+        self.pause_btn.pack(side="left", expand=True, fill="x", padx=3)
+
+        ctk.CTkButton(
+            controls, text="Next", height=38, command=self.audio.next_track
+        ).pack(side="left", expand=True, fill="x", padx=3)
+
+        self.vol_label = ctk.CTkLabel(page, text="System Volume")
+        self.vol_label.pack(pady=(4, 0))
+
+        self.slider = ctk.CTkSlider(
+            page, from_=0, to=100, number_of_steps=100, command=self._on_volume_drag
+        )
+        self.slider.pack(fill="x", padx=24, pady=(0, 6))
+
+    def _build_eq_page(self):
+        page = self.pages["EQ"]
+        ctk.CTkLabel(page, text="EQ", font=ctk.CTkFont(size=22, weight="bold")).pack(pady=(8, 4))
+        # TODO: rewire the eq into the function
+
+    def _build_visualizer_page(self):
+        page = self.pages["Visualizer"]
+        self.visualizer_status = ctk.CTkLabel(page, text="loading audio moniters")
+        self.visualizer_status.pack(pady=8)
+
+
+    # background startup worker
+    def _load_initial_data(self):
+        tracks = self.audio.scan_library()
+        self.ui_queue.put(("library", tracks))
+
+    # central UI event loop
+    def _process_ui_queue(self):
+        try:
+            while True:
+                event_type, payload = self.ui_queue.get_nowait()
+                if event_type == "audio":
+                    self._update_audio_ui(payload)
+                elif event_type == "library":
+                    self._populate_track_list(payload)
+        except queue.Empty:
+            pass
+        finally:
+            self.after(100, self._process_ui_queue)
+
+    # UI state updaters
+    def _update_audio_ui(self, status: dict):
+        track = status.get("track") or "stopped"
+        self.status_label.configure(text=track)
+        self.pause_btn.configure(text="Pause" if status.get("is_paying") else "Play")
+
+        # only move slider if user isn't actively dragging it
+        if "volume" in status and self._vol_after_id is None:
+            self.slider.set(status["volume"])
+            self.vol_label.configure(text=f"System Volume: {status['volume']}%")
+
+    def _populate_track_list(self, tracks: list[str]):
+        self.all_tracks = tracks
+        self._filter_tracks()
+        self.status_label.configure(text=f"{len(tracks)} tracls ready")
+
+    # debounced search & volume
+    def _on_search_changed(self, *_):
+        if self._search_after_id:
+            self.after_cancel(self._search_after_id)
+        self._search_after_id = self.after(150, self._filter_tracks)
+
+    def _filter_tracks(self):
+        query = self.search_var.get().lower().strip()
+        self.track_list.delete(0, tk.END)
+        self.visible_indices = []
+        for idx, name in enumerate(getattr(self, "all_tracks", [])):
+            if not query or query in name.lower():
+                self.visible_indices.append(idx)
+                self.track_list.insert(tk.END, name)
+
+    def _on_track_selected(self, _event):
+        selection = self.track_list.curselection()
+        if selection:
+            real_index = self.visible_indices[selection[0]]
+            self.audio.play_index(real_index)
+
+    def _on_volume_drag(self, value: float):
+        level = int(round(value))
+        self._pending_volume = level
+
+        if self._vol_after_id is None:
+            self._vol_after_id = self.after(80, self._flush_volume)
+
+    def _flush_volume(self):
+        self._vol_after_id = None
+        if self._pending_volume is not None:
+            vol = self._pending_volume
+            self._pending_volume = None
+            self.executor.submit(self.audio.change_volume, vol)
+
+    def close_app(self):
+        self.executor.shutdown(wait=False)
+        self.destroy()
+
+if __name__ == "__main__":
+    config = configHelper("settings.json")
+    music_dir = config.get("music_dir", "")
+    if not isinstance(music_dir, str) or not music_dir:
+        raise RuntimeError("A valid music_dir must be set in settings.json")
+
+    audio = AudioManager(music_dir)
+    app = App(audio)
+
+    app.track_list.bind("<<ListboxSelect>>", app._on_track_selected)
+    app.mainloop()
