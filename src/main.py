@@ -2,9 +2,13 @@ import queue
 import customtkinter as ctk
 import tkinter as tk
 import vlc
+import uvicorn
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from core.audio_manager import AudioManager
 from core.config_helper import configHelper
+from core.api import create_api
+
 
 class App(ctk.CTk):
     def __init__(self, audio_manager):
@@ -18,9 +22,26 @@ class App(ctk.CTk):
         self._vol_after_id = None
         self._pending_volume = None
 
-        # any background thread (VLC, FastAAPi, scanner) safely pushes state here
+        # any background thread (VLC, FastAPI, scanner) safely pushes state here
         self.audio.on_state_change = lambda status:self.ui_queue.put(("audio", status))
 
+        # start the API server
+        self.api_server = uvicorn.Server(
+            uvicorn.Config(
+                create_api(self.audio),
+                host="127.0.0.1",
+                port=8000,
+                log_level="info"
+            )
+        )
+        self.api_thread = threading.Thread(
+            target=self.api_server.run,
+            name="Sony API",
+            daemon=True,
+        )
+        self.api_thread.start()
+
+        
         # configure window for 5inch touchscreen 
         self.title("Sony CMT-S30iP Companion")
         self.geometry("680x480")
@@ -276,6 +297,8 @@ class App(ctk.CTk):
         self.eq_status.configure(text="Adjust bands in dB")
 
     def close_app(self):
+        self.api_server.should_exit = True
+        self.api_thread.join(timeout=2)
         self.executor.shutdown(wait=False)
         self.destroy()
 

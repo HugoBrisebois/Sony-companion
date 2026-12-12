@@ -1,3 +1,5 @@
 customtkinter
 numpy
 python-vlc
+uvicorn
+fastapi
