@@ -1,3 +1,4 @@
+import math
 import threading
 import vlc
 from pathlib import Path
@@ -9,6 +10,13 @@ class AudioManager:
         self.music_dir = Path(music_dir)
         self.instance = vlc.Instance()
         self.player = self.instance.media_player_new()
+        self.equalizer = vlc.AudioEqualizer()
+        if self.equalizer is None:
+            raise RuntimeError("VLC could not create an audio equalizer")
+        if self.player.set_equalizer(self.equalizer) != 0:
+            self.equalizer.release()
+            self.equalizer = None
+            raise RuntimeError("VLC could not apply the audio equalizer")
         
         self.playlist: list[Path] = []
         self.current_index: int = -1
@@ -79,6 +87,39 @@ class AudioManager:
         vol = set_volume(percent)
         self._notify()
         return vol
+
+    def set_equalizer_band(self, band: int, gain: float):
+        band_count = vlc.libvlc_audio_equalizer_get_band_count()
+        if not isinstance(band, int) or isinstance(band, bool) or not 0 <= band < band_count:
+            raise ValueError(f"Equalizer band must be between 0 and {band_count - 1}")
+
+        try:
+            gain = float(gain)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Equalizer gain must be a number from -12 to +12 dB") from exc
+        if not math.isfinite(gain) or not -12 <= gain <= 12:
+            raise ValueError("Equalizer gain must be between -12 and +12 dB")
+
+        with self.lock:
+            equalizer = self.equalizer
+            if equalizer is None:
+                raise RuntimeError("The VLC equalizer is unavailable")
+            if equalizer.set_amp_at_index(gain, band) != 0:
+                raise RuntimeError(f"VLC could not update equalizer band {band}")
+            if self.player.set_equalizer(equalizer) != 0:
+                raise RuntimeError("VLC could not apply the equalizer settings")
+
+    def reset_equalizer(self):
+        band_count = vlc.libvlc_audio_equalizer_get_band_count()
+        with self.lock:
+            equalizer = self.equalizer
+            if equalizer is None:
+                raise RuntimeError("The VLC equalizer is unavailable")
+            for band in range(band_count):
+                if equalizer.set_amp_at_index(0.0, band) != 0:
+                    raise RuntimeError(f"VLC could not reset equalizer band {band}")
+            if self.player.set_equalizer(equalizer) != 0:
+                raise RuntimeError("VLC could not apply the reset equalizer settings")
 
     def _handle_track_end(self, event):
         # run next_track in a separate thread so VLC's event thread doesn't deadlock
