@@ -102,7 +102,7 @@ class App(ctk.CTk):
             controls,
             text="Previous",
             height=38,
-            command=lambda: None,
+            command=self.audio.previous_track,
         ).pack(side="left", expand=True, fill="x", padx=3)
 
         self.pause_btn = ctk.CTkButton(
@@ -156,7 +156,7 @@ class App(ctk.CTk):
     def _update_audio_ui(self, status: dict):
         track = status.get("track") or "stopped"
         self.status_label.configure(text=track)
-        self.pause_btn.configure(text="Pause" if status.get("is_paying") else "Play")
+        self.pause_btn.configure(text="Pause" if status.get("is_playing") else "Play")
 
         # only move slider if user isn't actively dragging it
         if "volume" in status and self._vol_after_id is None:

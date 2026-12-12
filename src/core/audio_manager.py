@@ -39,12 +39,16 @@ class AudioManager:
         with self.lock:
             if self.player.is_playing():
                 self.player.pause()
+                start_index = None
             elif self.current_index == -1 and self.playlist:
-                self.play_index(0)
-                return
+                start_index = 0
             else:
                 self.player.play()
-        self._notify()
+                start_index = None
+        if start_index is not None:
+            self.play_index(start_index)
+        else:
+            self._notify()
 
     def next_track(self):
         if not self.playlist:
