@@ -34,7 +34,7 @@ class App(ctk.CTk):
         self.api_server = uvicorn.Server(
             uvicorn.Config(
                 create_api(self.audio),
-                host="127.0.0.1",
+                host="0.0.0.0",
                 port=8000,
                 log_level="info"
             )
