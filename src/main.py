@@ -4,6 +4,7 @@ import tkinter as tk
 import vlc
 import uvicorn
 import threading
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from core.audio_manager import AudioManager
 from core.config_helper import configHelper
@@ -108,7 +109,7 @@ class App(ctk.CTk):
         self.search_entry = ctk.CTkEntry(
             page,
             textvariable=self.search_var,
-            placeholder_text="Search title, artist, or album",
+            placeholder_text="Search filename",
         )
         self.search_entry.pack(fill="x", padx=12, pady=10)
         self.search_var.trace_add("write", self._on_search_changed)
@@ -205,7 +206,11 @@ class App(ctk.CTk):
 
     # background startup worker
     def _load_initial_data(self):
-        tracks = self.audio.scan_library()
+        try:
+            tracks = self.audio.scan_library()
+        except (FileNotFoundError, OSError) as exc:
+            self.ui_queue.put(("library_error", str(exc)))
+            return
         self.ui_queue.put(("library", tracks))
 
     # central UI event loop
@@ -217,6 +222,8 @@ class App(ctk.CTk):
                     self._update_audio_ui(payload)
                 elif event_type == "library":
                     self._populate_track_list(payload)
+                elif event_type == "library_error":
+                    self.status_label.configure(text=f"Library error: {payload}")
         except queue.Empty:
             pass
         finally:
@@ -271,7 +278,16 @@ class App(ctk.CTk):
         if self._pending_volume is not None:
             vol = self._pending_volume
             self._pending_volume = None
-            self.executor.submit(self.audio.change_volume, vol)
+            future = self.executor.submit(self.audio.change_volume, vol)
+            future.add_done_callback(self._handle_volume_result)
+
+    def _handle_volume_result(self, future):
+        try:
+            future.result()
+        except (RuntimeError, ValueError) as exc:
+            self.after(0, lambda: self.vol_label.configure(
+                text=f"Volume error: {exc}"
+            ))
 
     def set_eq_band(self, band: int, value: float):
         gain = float(value)
@@ -303,12 +319,16 @@ class App(ctk.CTk):
         self.destroy()
 
 if __name__ == "__main__":
-    config = configHelper("settings.json")
+    settings_path = Path(__file__).resolve().with_name("settings.json")
+    config = configHelper(str(settings_path))
     music_dir = config.get("music_dir", "")
     if not isinstance(music_dir, str) or not music_dir:
         raise RuntimeError("A valid music_dir must be set in settings.json")
 
-    audio = AudioManager(music_dir)
+    audio = AudioManager(
+        music_dir,
+        initial_volume=config.get("volume", 45),
+    )
     app = App(audio)
 
     app.track_list.bind("<<ListboxSelect>>", app._on_track_selected)

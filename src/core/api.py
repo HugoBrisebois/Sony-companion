@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from .audio_manager import AudioManager
 
@@ -36,6 +36,8 @@ def create_api(audio_manager: AudioManager) -> FastAPI:
     @app.post("/api/audio/play")
     def play_audio(req: PlayRequest | None = None):
         if req and req.index is not None:
+            if not 0 <= req.index < len(audio_manager.playlist):
+                raise HTTPException(status_code=404, detail="Track index out of range")
             audio_manager.play_index(req.index)
         else:
             audio_manager.toggle_play_pause()
@@ -56,19 +58,32 @@ def create_api(audio_manager: AudioManager) -> FastAPI:
     # control the volume
     @app.post("/api/audio/volume")
     def set_volume(req: VolumeRequest):
-        new_vol = audio_manager.change_volume(req.level)
+        try:
+            new_vol = audio_manager.change_volume(req.level)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         return {"volume": new_vol}
 
     # control EQ
     @app.post("/api/audio/eq")
     def set_equalizer(req: EqRequest):
-        audio_manager.set_equalizer_band(req.band, req.gain)
+        try:
+            audio_manager.set_equalizer_band(req.band, req.gain)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         return audio_manager.get_status()
 
     # rescan library
     @app.post("/api/audio/library/rescan")
     def rescan_library():
-        tracks = audio_manager.scan_library()
+        try:
+            tracks = audio_manager.scan_library()
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         return {"count": len(tracks), "tracks": tracks}
 
     return app

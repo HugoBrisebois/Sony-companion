@@ -5,7 +5,7 @@ from pathlib import Path
 from core.system_audio import get_volume, set_volume
 
 class AudioManager:
-    def __init__(self, music_dir: str):
+    def __init__(self, music_dir: str, initial_volume: int = 45):
         self.lock = threading.Lock()
         self.music_dir = Path(music_dir)
         self.instance = vlc.Instance()
@@ -26,11 +26,24 @@ class AudioManager:
         events = self.player.event_manager()
         events.event_attach(vlc.EventType.MediaPlayerEndReached, self._handle_track_end)
 
+        try:
+            set_volume(initial_volume)
+        except (RuntimeError, ValueError):
+            pass
+
     def scan_library(self) -> list[str]:
         exts = {".mp3", ".flac", ".wav", ".ogg", ".m4a"}
         with self.lock:
-            if self.music_dir.exists():
-                self.playlist = sorted([p for p in self.music_dir.rglob("*") if p.suffix.lower() in exts])
+            if not self.music_dir.is_dir():
+                self.playlist = []
+                self.current_index = -1
+                raise FileNotFoundError(
+                    f"Music directory not found: {self.music_dir}"
+                )
+            self.playlist = sorted([
+                p for p in self.music_dir.rglob("*")
+                if p.is_file() and p.suffix.lower() in exts
+            ])
             return [p.name for p in self.playlist]
 
     def play_index(self, index: int):
