@@ -101,7 +101,7 @@ class App(ctk.CTk):
         )
         self.title_label.pack(padx=10, pady=(8, 3))
 
-        self.status_label = ctk.CTkLabel(page, text="Sanning Library")
+        self.status_label = ctk.CTkLabel(page, text="Scanning Library")
         self.status_label.pack(padx=10, pady=(8,3))
 
         self.search_var = ctk.StringVar()
@@ -199,7 +199,7 @@ class App(ctk.CTk):
 
     def _build_visualizer_page(self):
         page = self.pages["Visualizer"]
-        self.visualizer_status = ctk.CTkLabel(page, text="loading audio moniters")
+        self.visualizer_status = ctk.CTkLabel(page, text="loading audio monitors")
         self.visualizer_status.pack(pady=8)
 
 
@@ -236,7 +236,7 @@ class App(ctk.CTk):
     def _populate_track_list(self, tracks: list[str]):
         self.all_tracks = tracks
         self._filter_tracks()
-        self.status_label.configure(text=f"{len(tracks)} tracls ready")
+        self.status_label.configure(text=f"{len(tracks)} tracks ready")
 
     # debounced search & volume
     def _on_search_changed(self, *_):

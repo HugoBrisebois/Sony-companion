@@ -18,6 +18,7 @@ Here are the features already implemented and some ideas for future development.
 - Automatic playback of the next track.
 - Audio visualizer for a selected output monitor.
 - A graphical interface (more UI improvements are planned).
+- FastAPI to control playback
 
 ### features i want to add
 

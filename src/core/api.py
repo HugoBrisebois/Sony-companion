@@ -29,7 +29,7 @@ def create_api(audio_manager: AudioManager) -> FastAPI:
         tracks = [p.name for p in audio_manager.playlist]
         if q:
             tracks = [t for t in tracks if q.lower() in t.lower()]
-        return {"count": len(tracks), "Tracks": tracks}
+        return {"count": len(tracks), "tracks": tracks}
 
 
     # controls playback play/pause with two different 
