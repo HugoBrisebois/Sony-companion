@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from core.audio_manager import AudioManager
 from core.config_helper import configHelper
 from core.api import create_api
+from core.visualizer import AudioVisualizer, BAND_COUNT, list_monitor_sources
 
 
 class App(ctk.CTk):
@@ -17,6 +18,9 @@ class App(ctk.CTk):
         self.audio = audio_manager
         self.ui_queue = queue.Queue()
         self.executor = ThreadPoolExecutor(max_workers=2)
+
+        self.visualizer = AudioVisualizer(self.ui_queue)
+        self.visualizer_levels = [0.0] * BAND_COUNT
 
         # debounce timers for touchscreen responsiveness
         self._search_after_id = None
@@ -60,9 +64,11 @@ class App(ctk.CTk):
         self.show_page("Music")
 
         self.executor.submit(self._load_initial_data)
+        self.executor.submit(self._load_visualizer_sources)
 
         # Single lightweight UI poller (runs every 100ms on the main thread)
         self.after(100, self._process_ui_queue)
+        self.after(33, self._draw_visualizer)
         self.protocol("WM_DELETE_WINDOW", self.close_app)
 
     def _build_navigation(self):
@@ -200,8 +206,43 @@ class App(ctk.CTk):
 
     def _build_visualizer_page(self):
         page = self.pages["Visualizer"]
-        self.visualizer_status = ctk.CTkLabel(page, text="loading audio monitors")
+        ctk.CTkLabel(
+            page,
+            text="Audio Visualizer",
+            font=ctk.CTkFont(size=22, weight="bold"),
+        ).pack(pady=(8, 4))
+
+        self.visualizer_status = ctk.CTkLabel(page, text="Loading audio monitors")
         self.visualizer_status.pack(pady=8)
+
+        self.monitor_menu = ctk.CTkOptionMenu(
+            page,
+            values=["Loading monitors..."],
+        )
+        self.monitor_menu.pack(fill="x", padx=12, pady=(0, 8))
+
+        controls = ctk.CTkFrame(page, fg_color="transparent")
+        controls.pack(fill="x", padx=12, pady=(0, 8))
+        ctk.CTkButton(
+            controls,
+            text="Start",
+            height=38,
+            command=self._start_visualizer,
+        ).pack(side="left", expand=True, fill="x", padx=3)
+        ctk.CTkButton(
+            controls,
+            text="Stop",
+            height=38,
+            command=self._stop_visualizer,
+        ).pack(side="left", expand=True, fill="x", padx=3)
+
+        self.visualizer_canvas = tk.Canvas(
+            page,
+            height=260,
+            background="#1a1a1a",
+            highlightthickness=0,
+        )
+        self.visualizer_canvas.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
 
     # background startup worker
@@ -224,6 +265,14 @@ class App(ctk.CTk):
                     self._populate_track_list(payload)
                 elif event_type == "library_error":
                     self.status_label.configure(text=f"Library error: {payload}")
+                elif event_type == "visualizer_sources":
+                    self._set_visualizer_sources(payload)
+                elif event_type == "visualizer_frame":
+                    self.visualizer_levels = payload
+                elif event_type == "visualizer_error":
+                    self.visualizer_status.configure(
+                        text=f"Visualizer error: {payload}"
+                    )
         except queue.Empty:
             pass
         finally:
@@ -244,6 +293,63 @@ class App(ctk.CTk):
         self.all_tracks = tracks
         self._filter_tracks()
         self.status_label.configure(text=f"{len(tracks)} tracks ready")
+
+    def _load_visualizer_sources(self):
+        try:
+            sources = list_monitor_sources()
+        except RuntimeError as exc:
+            self.ui_queue.put(("visualizer_error", str(exc)))
+            return
+        self.ui_queue.put(("visualizer_sources", sources))
+
+    def _set_visualizer_sources(self, sources: list[str]):
+        if sources:
+            self.monitor_menu.configure(values=sources)
+            self.monitor_menu.set(sources[0])
+            self.visualizer_status.configure(
+                text="Select an output monitor and press Start"
+            )
+        else:
+            self.monitor_menu.configure(values=["No monitor sources found"])
+            self.monitor_menu.set("No monitor sources found")
+            self.visualizer_status.configure(text="No monitor sources found")
+
+    def _start_visualizer(self):
+        source = self.monitor_menu.get()
+        if source == "No monitor sources found" or source == "Loading monitors...":
+            self.visualizer_status.configure(text="Select an available monitor source")
+            return
+
+        self.visualizer.start(source)
+        self.visualizer_status.configure(text=f"Capturing from {source}")
+
+    def _stop_visualizer(self):
+        self.visualizer.stop()
+        self.visualizer_levels = [0.0] * BAND_COUNT
+        self.visualizer_status.configure(text="Capture stopped")
+
+    def _draw_visualizer(self):
+        canvas = self.visualizer_canvas
+        canvas.delete("all")
+        width = max(canvas.winfo_width(), 1)
+        height = max(canvas.winfo_height(), 1)
+        gap = 3
+        bar_width = max((width - gap * (BAND_COUNT + 1)) / BAND_COUNT, 1)
+
+        for index, level in enumerate(self.visualizer_levels):
+            bar_height = max(0.0, min(float(level), 1.0)) * height
+            x0 = gap + index * (bar_width + gap)
+            canvas.create_rectangle(
+                x0,
+                height - bar_height,
+                x0 + bar_width,
+                height,
+                fill="#1f8feb",
+                outline="",
+            )
+
+        self.after(33, self._draw_visualizer)
+
 
     # debounced search & volume
     def _on_search_changed(self, *_):
@@ -313,6 +419,7 @@ class App(ctk.CTk):
         self.eq_status.configure(text="Adjust bands in dB")
 
     def close_app(self):
+        self.visualizer.stop()
         self.api_server.should_exit = True
         self.api_thread.join(timeout=2)
         self.executor.shutdown(wait=False)
