@@ -69,7 +69,11 @@ class AudioManager:
         if not self.playlist:
             return
 
-        previous_idx = (self.current_index - 1) % len(self.playlist)
+        if self.current_index == -1:
+            previous_idx = len(self.playlist) -1
+        else:
+            previous_idx = (self.current_index - 1) % len(self.playlist)
+
         self.play_index(previous_idx)
 
     def get_status(self) -> dict:
