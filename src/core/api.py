@@ -1,10 +1,14 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .audio_manager import AudioManager
-
+from pathlib import Path
 
 def create_api(audio_manager: AudioManager) -> FastAPI:
     app = FastAPI(title="SonyCompanion", version="0.2.0")
+    web_dir = Path(__file__).resolve().parents[1] / "web"
+    app.mount("/static", StaticFiles(directory=web_dir), name="static")
 
     class PlayRequest(BaseModel):
         index: int | None = None
@@ -15,6 +19,11 @@ def create_api(audio_manager: AudioManager) -> FastAPI:
     class EqRequest(BaseModel):
         band: int = Field(..., ge=0)
         gain: float = Field(..., ge=-12, le=12)
+
+    # -- static web serving -- 
+    @app.get("/static", include_in_schema=False)
+    def dashboard():
+        return FileResponse(web_dir / "index.html")
 
     # -- Audio Routes --
 
@@ -31,6 +40,13 @@ def create_api(audio_manager: AudioManager) -> FastAPI:
             tracks = [t for t in tracks if q.lower() in t.lower()]
         return {"count": len(tracks), "tracks": tracks}
 
+    @app.get("/api/audio/library/items")
+    def get_library_items():
+        tracks = [
+            {"index": index, "name": track.name}
+            for index, track in enumerate(audio_manager.playlist)
+        ]
+        return {"count": len(tracks), "tracks": tracks}
 
     # controls playback play/pause with two different 
     @app.post("/api/audio/play")
