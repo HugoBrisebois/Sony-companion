@@ -27,11 +27,6 @@ def create_api(audio_manager: AudioManager) -> FastAPI:
         band: int = Field(..., ge=0)
         gain: float = Field(..., ge=-12, le=12)
 
-    # -- static web serving -- 
-    @app.get("/static", include_in_schema=False)
-    def dashboard():
-        return FileResponse(web_dir / "index.html")
-
     # -- Audio Routes --
 
     # gets status audio status

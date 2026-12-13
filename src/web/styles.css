@@ -1,0 +1,150 @@
+:root {
+    color-scheme: dark;
+    font-family: system-ui, sans-serif;
+    background: #101318;
+    color: #f3f4f6;
+    accent-color: #4ea1ff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body{
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+header {
+    margin-bottom:20px;
+}
+
+header h1 {
+    margin-bottom: 4px;
+}
+
+header p {
+    margin-top:0;
+    color: #aab2bf;
+}
+
+main {
+    display: grid;
+    grid-template-columns: minmax(0,  1.3fr) minmax(200px, 0.7fr);
+    gap: 16px;
+}
+
+section {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #303743;
+    border-radius: 14px;
+    background: #1a1f27;
+}
+
+section h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+}
+
+section:first-of-type {
+    grid-column: 1;
+}
+
+section:nth-of-type {
+    grid-column: 1/ -1;
+}
+
+#track {
+    min-height:1.5rem;
+    overflow-wrap: anywhere;
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button {
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1px solid #414a58;
+    border-radius: 10px;
+    color: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #343d49;  
+}
+
+button:focus-visible,
+input:focus-visible{
+    outline: 3px solid #4ea1ff;
+    outline-offset: 2px;
+}
+
+#play-toggle {
+    border-color: #4ea1ff;
+    background: #1769aa;
+}
+
+#play-toggle:hover {
+    backgorund: #1d7bc5;
+}
+
+label {
+    display: block;
+    margin-bottom: 8px;
+    color: #c4cbd5;
+}
+
+#volume {
+    width: 100%;
+}
+
+#search {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #11161d;
+    color: inherit;
+}
+
+#library {
+    display: grid;
+    gap: 8px;
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+#library button {
+    width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+#message {
+    grid-column: 1/ -1;
+    color: #ffb4a9;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 14px;
+    }
+
+    main {
+        grid-template-columns: 1fr;
+    }
+
+    section:first-of-type,
+    section:nth-of-type(3),
+    #message {
+        grid-column: 1;
+    }
+}

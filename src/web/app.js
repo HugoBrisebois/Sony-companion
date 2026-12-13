@@ -45,6 +45,7 @@ function renderLibrary(query = "") {
         if (!track.name.toLocaleLowerCase().includes(search)) continue;
 
         const button = document.createElement("button");
+        button.type = "button";
         button.textContent = track.name;
 
         button.addEventListener("click", () => run(async () => {
@@ -52,16 +53,15 @@ function renderLibrary(query = "") {
                 method: "POST",
                 body: JSON.stringify({ index: track.index}),
             });
-
-            libraryElement.append(button);
-        }))
+        }));
+        libraryElement.append(button);
     }
 }
 
 async function run(action) {
-    try{
+    try {
         await action();
-        message.textXontent = "";
+        message.textContent = "";
     } catch (error) {
         message.textContent = error.message;
     }

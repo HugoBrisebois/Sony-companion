@@ -3,10 +3,42 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="styles.css">
+        <link rel="stylesheet" href="/static/styles.css">
+        <script src="/static/app.js" defer></script>
         <title>Sony Companion</title>
     </head>
     <body>
-        <script src="app.js" defer></script>
+        <header>
+            <h1>Sony Companion</h1>
+            <p>Music controls</p>
+        </header>
+
+        <main>
+            <section aria-labelledby="now-playing-heading">
+                <h2 id="now-playing-heading"> Now playing</h2>
+                <p id="track" aria-live="polite">Loading…</p>
+
+                <button id="previous" type="button">Previous</button>
+                <button id="play-toggle" type="button">Play</button>
+                <button id="next" type="button">Next</button>
+            </section>
+
+            <section aria-labelledby="volume-heading">
+                <h2 id="volume-heading">Volume</h2>
+                <label for="volume">
+                    Level: <span id="volume-label">45%</span>
+                </label>
+                <input id="volume" type="range" min="0" max="100" value="45">
+            </section>
+
+            <section aria-labelledby="library-heading">
+                <h2 id="library-heading">Music library</h2>
+                <label for="search">Search tracks</label>
+                <input id="search" type="search" placeholder="Search by filename">
+                <div id="library"></div>
+            </section>
+
+            <p id="message" role="status" aria-live="polite"></p>
+        </main>
     </body>
 </html>
