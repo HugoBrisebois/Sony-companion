@@ -70,3 +70,5 @@ def create_api(audio_manager: AudioManager) -> FastAPI:
     def rescan_library():
         tracks = audio_manager.scan_library()
         return {"count": len(tracks), "tracks": tracks}
+
+    return app
