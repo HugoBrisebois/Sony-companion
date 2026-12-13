@@ -66,7 +66,6 @@ class App(ctk.CTk):
         self.executor.submit(self._load_initial_data)
         self.executor.submit(self._load_visualizer_sources)
 
-        # Single lightweight UI poller (runs every 100ms on the main thread)
         self.after(100, self._process_ui_queue)
         self.after(33, self._draw_visualizer)
         self.protocol("WM_DELETE_WINDOW", self.close_app)
@@ -243,6 +242,13 @@ class App(ctk.CTk):
             highlightthickness=0,
         )
         self.visualizer_canvas.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        self.visualizer_display_levels = [0.0] * BAND_COUNT
+        self.visualizer_bars = [
+            self.visualizer_canvas.create_rectangle(
+                0, 0, 0, 0, fill="#1f8feb", outline=""
+            )
+            for _ in range(BAND_COUNT)
+        ]
 
 
     # background startup worker
@@ -267,8 +273,6 @@ class App(ctk.CTk):
                     self.status_label.configure(text=f"Library error: {payload}")
                 elif event_type == "visualizer_sources":
                     self._set_visualizer_sources(payload)
-                elif event_type == "visualizer_frame":
-                    self.visualizer_levels = payload
                 elif event_type == "visualizer_error":
                     self.visualizer_status.configure(
                         text=f"Visualizer error: {payload}"
@@ -329,23 +333,36 @@ class App(ctk.CTk):
         self.visualizer_status.configure(text="Capture stopped")
 
     def _draw_visualizer(self):
+        if self.current_page != "Visualizer":
+            self.after(100, self._draw_visualizer)
+            return
+
+        latest_frame = self.visualizer.get_latest_frame()
+        if latest_frame is not None:
+            self.visualizer_levels = latest_frame
+
         canvas = self.visualizer_canvas
-        canvas.delete("all")
         width = max(canvas.winfo_width(), 1)
         height = max(canvas.winfo_height(), 1)
         gap = 3
         bar_width = max((width - gap * (BAND_COUNT + 1)) / BAND_COUNT, 1)
 
-        for index, level in enumerate(self.visualizer_levels):
-            bar_height = max(0.0, min(float(level), 1.0)) * height
+        for index, (target, bar) in enumerate(
+            zip(self.visualizer_levels, self.visualizer_bars)
+        ):
+            target = max(0.0, min(float(target), 1.0))
+            displayed = self.visualizer_display_levels[index]
+            displayed += (target - displayed) * 0.55
+            self.visualizer_display_levels[index] = displayed
+
+            bar_height = displayed * height
             x0 = gap + index * (bar_width + gap)
-            canvas.create_rectangle(
+            canvas.coords(
+                bar,
                 x0,
                 height - bar_height,
                 x0 + bar_width,
                 height,
-                fill="#1f8feb",
-                outline="",
             )
 
         self.after(33, self._draw_visualizer)

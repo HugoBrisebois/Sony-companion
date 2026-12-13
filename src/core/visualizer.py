@@ -6,8 +6,17 @@ import numpy as np
 
 
 SAMPLE_RATE = 44100
-FRAME_SIZE = 4096
+FRAME_SIZE = 2048
 BAND_COUNT = 24
+
+_WINDOW = np.hanning(FRAME_SIZE)
+_WINDOW_SCALE = 2 / _WINDOW.sum()
+_FREQUENCIES = np.fft.rfftfreq(FRAME_SIZE, d=1 / SAMPLE_RATE)
+_BAND_EDGES = np.geomspace(40, SAMPLE_RATE / 2, BAND_COUNT + 1)
+_BAND_MASKS = tuple(
+    (_FREQUENCIES >= low) & (_FREQUENCIES < high)
+    for low, high in zip(_BAND_EDGES[:-1], _BAND_EDGES[1:])
+)
 
 
 def list_monitor_sources() -> list[str]:
@@ -48,14 +57,11 @@ def _read_exact(stream, size: int) -> bytes:
 
 
 def _spectrum(samples: np.ndarray) -> list[float]:
-    window = np.hanning(len(samples))
-    magnitudes = np.abs(np.fft.rfft(samples * window)) / (window.sum() / 2)
-    frequencies = np.fft.rfftfreq(len(samples), d=1 / SAMPLE_RATE)
-    edges = np.geomspace(40, SAMPLE_RATE / 2, BAND_COUNT + 1)
+    magnitudes = np.abs(np.fft.rfft(samples * _WINDOW)) * _WINDOW_SCALE
 
     levels = []
-    for low, high in zip(edges[:-1], edges[1:]):
-        band = magnitudes[(frequencies >= low) & (frequencies < high)]
+    for mask in _BAND_MASKS:
+        band = magnitudes[mask]
         peak = float(np.max(band)) if band.size else 0.0
         db = 20 * np.log10(max(peak, 1e-6))
         levels.append(float(np.clip((db + 60) / 60, 0, 1)))
@@ -70,6 +76,14 @@ class AudioVisualizer:
         self._thread = None
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
+        self._frame_lock = threading.Lock()
+        self._latest_frame: list[float] | None = None
+
+    def get_latest_frame(self) -> list[float] | None:
+        with self._frame_lock:
+            frame = self._latest_frame
+            self._latest_frame = None
+            return frame
 
     def start(self, source: str) -> None:
         self.stop()
@@ -86,6 +100,7 @@ class AudioVisualizer:
                     "--format=s16le",
                     f"--rate={SAMPLE_RATE}",
                     "--channels=1",
+                    "--latency-msec=60",
                     "--raw",
                 ],
                 stdout=subprocess.PIPE,
@@ -137,7 +152,10 @@ class AudioVisualizer:
                     break
 
                 samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
-                self.ui_queue.put(("visualizer_frame", _spectrum(samples)))
+                if not stop_event.is_set():
+                    levels = _spectrum(samples)
+                    with self._frame_lock:
+                        self._latest_frame = levels
 
         except OSError as exc:
             if not stop_event.is_set():
@@ -150,6 +168,8 @@ class AudioVisualizer:
             with self._lock:
                 if self._process is process:
                     self._process = None
+            with self._frame_lock:
+                self._latest_frame = None
 
             if not stop_event.is_set() and return_code != 0:
                 self.ui_queue.put(
