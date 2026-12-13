@@ -8,7 +8,14 @@ from pathlib import Path
 def create_api(audio_manager: AudioManager) -> FastAPI:
     app = FastAPI(title="SonyCompanion", version="0.2.0")
     web_dir = Path(__file__).resolve().parents[1] / "web"
+
+    # Serve files such as app.js and style.css under /static/...
     app.mount("/static", StaticFiles(directory=web_dir), name="static")
+
+    # Serve the page itself when the browser requests /
+    @app.get("/", include_in_schema=False)
+    def dashboard():
+        return FileResponse(web_dir / "index.html")
 
     class PlayRequest(BaseModel):
         index: int | None = None
