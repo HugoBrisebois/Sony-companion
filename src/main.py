@@ -11,7 +11,7 @@ from core.audio_manager import AudioManager
 from core.config_helper import configHelper
 from core.api import create_api
 from core.visualizer import AudioVisualizer, BAND_COUNT, list_monitor_sources
-from core.bluetooth_manager import enable_pairing_window
+from core.bluetooth_manager import enable_pairing_window, BluetoothAudioMonitor
 
 class App(ctk.CTk):
     def __init__(self, audio_manager):
@@ -30,6 +30,18 @@ class App(ctk.CTk):
 
         # any background thread (VLC, FastAPI, scanner) safely pushes state here
         self.audio.on_state_change = lambda status:self.ui_queue.put(("audio", status))
+
+        # make a bluetooth background worker
+        self.bluetooth_monitor = BluetoothAudioMonitor(
+            self._on_bluetooth_audio_state,
+            lambda error: self.ui_queue.put(("bluetooth_error", error)),
+        )
+        self.bluetooth_monitor_thread = threading.Thread(
+            target=self.bluetooth_monitor.run,
+            name="BlueZ audio monitor",
+            daemon=True,
+        )
+        self.bluetooth_monitor_thread.start()
 
         # start the API server
         self.api_server = uvicorn.Server(
@@ -266,7 +278,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             page, 
-            text="Make discouverable for 2 minutes",
+            text="Make discoverable for 2 minutes",
             command=self._start_pairing_window,
         ).pack(pady=8)
 
@@ -303,10 +315,9 @@ class App(ctk.CTk):
                 elif event_type == "bluetooth_error":
                     self.bluetooth_status.configure(text=f"Bluetooth error: {payload}")
                 elif event_type == "bluetooth_audio":
-                    device_name = payload
                     text= (
                         f"Playing Bluetooth audio"
-                        if device_name
+                        if payload
                         else "Bluetooth audio inactive"
                     )
                     self.bluetooth_audio_label.configure(text=text)
@@ -485,13 +496,15 @@ class App(ctk.CTk):
         else:
             self.ui_queue.put(("bluetooth_error", str(error)))
 
-    def _onBluetooth_audio_state(self, is_active: bool):
+    def _on_bluetooth_audio_state(self, is_active: bool):
         self.ui_queue.put(("bluetooth_audio", is_active))
 
     def close_app(self):
         self.visualizer.stop()
         self.api_server.should_exit = True
         self.api_thread.join(timeout=2)
+        self.bluetooth_monitor.stop()
+        self.bluetooth_monitor_thread.join(timeout=2)
         self.executor.shutdown(wait=False)
         self.destroy()
 
