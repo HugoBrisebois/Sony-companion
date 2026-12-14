@@ -4,13 +4,14 @@ import tkinter as tk
 import vlc
 import uvicorn
 import threading
+import asyncio
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from core.audio_manager import AudioManager
 from core.config_helper import configHelper
 from core.api import create_api
 from core.visualizer import AudioVisualizer, BAND_COUNT, list_monitor_sources
-
+from core.bluetooth_manager import enable_pairing_window
 
 class App(ctk.CTk):
     def __init__(self, audio_manager):
@@ -60,6 +61,7 @@ class App(ctk.CTk):
         self._build_music_page()
         self._build_eq_page()
         self._build_visualizer_page()
+        self._build_bluetooth_page()
 
         self.show_page("Music")
 
@@ -109,6 +111,12 @@ class App(ctk.CTk):
 
         self.status_label = ctk.CTkLabel(page, text="Scanning Library")
         self.status_label.pack(padx=10, pady=(8,3))
+
+        self.bluetooth_audio_label = ctk.CTkLabel(
+            page, 
+            text="Bluetooth audio inactive",
+        )
+        self.bluetooth_audio_label.pack(padx=10, pady=4)
 
         self.search_var = ctk.StringVar()
         self.search_entry = ctk.CTkEntry(
@@ -250,6 +258,17 @@ class App(ctk.CTk):
             for _ in range(BAND_COUNT)
         ]
 
+    def _build_bluetooth_page(self):
+        page = self.pages["BT"]
+
+        self.bluetooth_status = ctk.CTkLabel(page, text="Bluetooth pairing is off")
+        self.bluetooth_status.pack(pady=16)
+
+        ctk.CTkButton(
+            page, 
+            text="Make discouverable for 2 minutes",
+            command=self._start_pairing_window,
+        ).pack(pady=8)
 
     # background startup worker
     def _load_initial_data(self):
@@ -277,6 +296,22 @@ class App(ctk.CTk):
                     self.visualizer_status.configure(
                         text=f"Visualizer error: {payload}"
                     )
+                elif event_type == "bluetooth_ready":
+                    self.bluetooth_status.configure(
+                        text="Ready to pair - select this device in your settings on the desired device"
+                    )
+                elif event_type == "bluetooth_error":
+                    self.bluetooth_status.configure(text=f"Bluetooth error: {payload}")
+                elif event_type == "bluetooth_audio":
+                    device_name = payload
+                    text= (
+                        f"Playing Bluetooth audio"
+                        if device_name
+                        else "Bluetooth audio inactive"
+                    )
+                    self.bluetooth_audio_label.configure(text=text)
+
+
         except queue.Empty:
             pass
         finally:
@@ -434,6 +469,24 @@ class App(ctk.CTk):
             slider.set(0)
             value_label.configure(text="0.0 dB")
         self.eq_status.configure(text="Adjust bands in dB")
+
+    # handle bluetooth conections and bluetooth related tasks
+    def _start_pairing_window(self):
+        self.bluetooth_status.configure(text="Making device discoverable")
+        future = self.executor.submit(
+            lambda: asyncio.run(enable_pairing_window(120))
+        )
+        future.add_done_callback(self._pairing_window_finished)
+
+    def _pairing_window_finished(self, future):
+        error = future.exception()
+        if error is None:
+            self.ui_queue.put(("bluetooth_ready", None))
+        else:
+            self.ui_queue.put(("bluetooth_error", str(error)))
+
+    def _onBluetooth_audio_state(self, is_active: bool):
+        self.ui_queue.put(("bluetooth_audio", is_active))
 
     def close_app(self):
         self.visualizer.stop()

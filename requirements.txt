@@ -3,3 +3,4 @@ numpy
 python-vlc
 uvicorn
 fastapi
+dbus-next
