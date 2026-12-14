@@ -1,133 +1,158 @@
 # Sony-companion
 
-A Sony speaker companion app.
+A desktop music companion for Sony and other local speakers. It provides playback controls, a searchable music library, equalizer controls, audio visualization, Bluetooth pairing, and a local web dashboard/API.
 
 ## why build this
 
 I had some older hardware lying around, including a Sony CMT-S30iP home audio system. I wanted to make it feel smarter, so I paired a Raspberry Pi and a 5-inch touchscreen to build a simple music companion without a voice assistant. The project only needs a speaker with an AUX input.
 
-Here are the features already implemented and some ideas for future development.
+## Features
 
-## features
+- Scan and play MP3, FLAC, WAV, OGG, and M4A files.
+- Search the library and control previous, play/pause, and next.
+- Control system volume and adjust the VLC equalizer.
+- Automatically advance to the next track.
+- Show a spectrum visualization from a PipeWire/PulseAudio monitor source.
+- Start a two-minute Bluetooth pairing window and show when Bluetooth audio is active.
+- Control playback through a web dashboard and REST API on port `8000`.
 
-### added features
+## Run an AppImage
 
-- Configuration through `settings.json`; some settings are not yet implemented.
-- Music library scanning and playback from a local directory ONLY(for smb shares, just mount it to the device and then link it)
-- Audio playback and equalization through VLC.
-- Automatic playback of the next track.
-- Audio visualizer for a selected output monitor.
-- A graphical interface (more UI improvements are planned).
-- FastAPI to control playback
-- bluetooth discoverability and pairing via the users device to the pi/testing machine
+An x86_64 Linux AppImage is built as `dist/Sony-companion-x86_64.AppImage`.
 
-### features i want to add
-
-- internet radio
-- An improved interface with dashboard features.
-- improve the existing codebase so that it is faster and lighter
-- More ideas may be added as the project grows.
-
-## setup notes
-
-- Install the Python dependencies with `pip install -r requirements.txt`.
-- Install VLC/libVLC on the system; `python-vlc` is only the Python binding.
-- The app uses `wpctl` for system volume control and `pactl`/`parec` for visualizer capture. On Raspberry Pi OS with PipeWire, install `wireplumber`, `pipewire-pulse`, and `pulseaudio-utils`; `pactl info` should connect to the PipeWire server.
-- Mount the SMB share through the operating system, then set `music_dir` in `settings.json` to the mounted directory path. The app scans local directories; an `smb://` URL is not a library directory.
-- On the Visualizer page, select an output monitor source before starting capture.
-
-## Installing and running
-
-Raspberry Pi os is currently the only os that is going to be stable from here on out, for nightly or unstable releases are brought out on fedora, but for now one build will be distributed as an appimage binary
-
-### Build the Linux AppImage
-
-On an x86_64 Linux build machine, run:
+Download a release and make it executable:
 
 ```bash
-./build_appimage.sh
+chmod +x Sony-companion-x86_64.AppImage
+./Sony-companion-x86_64.AppImage
 ```
 
-The build machine needs Python 3, Python venv/pip support, ImageMagick, and
-`desktop-file-validate` (Fedora packages: `python3`, `python3-pip`,
-`python3-tkinter`, `ImageMagick`, and `desktop-file-utils`).
+Install VLC/libVLC, BlueZ, and the PipeWire/PulseAudio tools on the host. These system components provide device access and Bluetooth/audio services to the application.
 
-The script creates `dist/Sony-companion-x86_64.AppImage`. It bootstraps a build
-environment and downloads `appimagetool` if it is not already installed. The
-AppImage bundles the application and its Python dependencies; install VLC/libVLC,
-BlueZ, and the PipeWire/PulseAudio tools on the host as described below, since
-those use the host's audio devices and system services.
+On first launch, the AppImage creates:
 
-On first launch, settings are created at
-`~/.config/sony-companion/settings.json` (or under `$XDG_CONFIG_HOME`). Set
-`music_dir` to an existing local music directory before using playback. The
-bundled default is `~/Music`.
-
-### For testing/building or making your own modifications
-
-##### please fork the repo if you want to make changes to the app for your liking, i want to see what you do!
-
-Clone the repository:
-
-```bash
-git clone https://github.com/HugoBrisebois/Sony-companion/
-cd Sony-companion
+```text
+$XDG_CONFIG_HOME/sony-companion/settings.json
 ```
 
-Install the system dependencies for your distribution.
+or, if `XDG_CONFIG_HOME` is unset:
 
-### Fedora (supported)
-
-```bash
-# VLC may require an enabled RPM Fusion repository.
-sudo dnf install -y python3-pip python3-tkinter vlc wireplumber pipewire-pulseaudio pulseaudio-utils
-# Optional: needed only if you will mount an SMB share
-sudo dnf install -y cifs-utils
+```text
+~/.config/sony-companion/settings.json
 ```
 
-### Raspberry Pi OS (fully supported)
+Set `music_dir` to an existing local directory, for example:
+
+```json
+{
+  "volume": 45,
+  "music_dir": "/home/user/Music",
+  "theme": "dark"
+}
+```
+
+The app scans that directory recursively. SMB shares must first be mounted by the operating system, and the mount point should be used as `music_dir`; `smb://` URLs are not directories.
+
+## Run from source
+
+### Raspberry Pi OS
+
+Raspberry Pi OS is the primary supported platform.
 
 ```bash
 sudo apt update
-sudo apt install -y python3-venv vlc wireplumber pipewire-pulse pulseaudio-utils bluez pactl
-# Optional: needed only if you will mount an SMB share
+sudo apt install -y python3-venv python3-tk vlc bluez wireplumber pipewire-pulse pulseaudio-utils
+```
+
+Install SMB support only if it is needed:
+
+```bash
 sudo apt install -y cifs-utils
 ```
 
-Create a Python virtual environment and install the project dependencies:
+### Fedora
+
+Fedora is available for testing and development.
 
 ```bash
+# VLC may require an enabled RPM Fusion repository.
+sudo dnf install -y python3-pip python3-tkinter vlc bluez wireplumber pipewire-pulseaudio pulseaudio-utils
+sudo dnf install -y cifs-utils  # Optional: SMB/CIFS mounts
+```
+
+### Python environment
+
+```bash
+git clone https://github.com/HugoBrisebois/Sony-companion.git
+cd Sony-companion
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-for testing, fedora is the only supported distro at the moment therefore to install the dependencies will be a bit different but not by much
-
-'''bash
-sudo dnf update && sudo dnf upgrade
-sudo dnf install vlc python3-vlc wireplumber pipewire-pulseaudio pulseaudio-utils cifs-utils pactl -y
-'''
-
-this will install all that is needed to run this app can run smoothly
-
-then when inside the file directory of the repo, run the app for the first time using
+Set `music_dir` in `src/settings.json`, then run:
 
 ```bash
 cd src
-python main.py
+python3 main.py
 ```
 
-On first launch, the app creates `src/settings.json`. Close the app and set its `music_dir` value to an existing local music directory or mounted SMB directory, then relaunch it. The share must be mounted by the operating system before the app starts.
+The source settings file is created at `src/settings.json` when needed. For a custom settings location, set `SONY_COMPANION_SETTINGS` before launch.
 
-### Run the demo
+## Build an AppImage
 
-To try the app without cloning the source, download the [v0.1.1 release](https://github.com/HugoBrisebois/Sony-companion/releases/tag/v0.1.1/). Install the system dependencies listed above and follow the release instructions.
+The build host must be x86_64 Linux and have Python 3, Python venv/pip support, ImageMagick, `desktop-file-validate`, and `curl` (used only if `appimagetool` is not already installed).
 
-### Screenshots
+Fedora build dependencies:
 
-### Disclaimer
+```bash
+sudo dnf install -y python3 python3-pip python3-tkinter ImageMagick desktop-file-utils curl
+```
 
-the bluetooth functionality of the app is still very limited and are a work in progress.
+Build:
 
-This project is a work in progress. Features and setup instructions may change, and bugs may remain.
+```bash
+./build_appimage.sh
+```
+
+The resulting file is `dist/Sony-companion-x86_64.AppImage`.
+
+## Web dashboard and API
+
+While the app is running, open:
+
+- Dashboard: `http://localhost:8000/`
+- Interactive API docs: `http://localhost:8000/docs`
+
+Available audio routes include:
+
+| Method | Route                       | Purpose                                      |
+| ------ | --------------------------- | -------------------------------------------- |
+| `GET`  | `/api/audio/status`         | Get playback, track, and volume status       |
+| `GET`  | `/api/audio/library`        | List track names                             |
+| `GET`  | `/api/audio/library/items`  | List tracks with playlist indexes            |
+| `POST` | `/api/audio/play`           | Toggle playback or play `{"index": 0}`       |
+| `POST` | `/api/audio/next`           | Play the next track                          |
+| `POST` | `/api/audio/previous`       | Play the previous track                      |
+| `POST` | `/api/audio/volume`         | Set volume with `{"level": 45}`              |
+| `POST` | `/api/audio/eq`             | Set an EQ band with `{"band": 1, "gain": 3}` |
+| `POST` | `/api/audio/library/rescan` | Rescan the configured music directory        |
+
+## Bluetooth and visualizer
+
+Open the **BT** page and use **Make discoverable for 2 minutes**, then select the computer in the Bluetooth settings of the other device. Pairing support is still limited and may require additional BlueZ configuration.
+
+Open the **Visualizer** page, select a `.monitor` source (for example an output monitor exposed by PipeWire/PulseAudio), and press **Start**.
+
+## Troubleshooting
+
+- Music directory missing: set `music_dir` to an absolute, existing local path.
+- No monitor sources: verify that PipeWire/PulseAudio is running and that `pactl list short sources` shows a `.monitor` source.
+- Volume or Bluetooth errors: install and verify `wpctl`, `pactl`, and BlueZ with `pactl info`.
+- VLC playback errors: verify that the host has libVLC and that the configured audio files are supported.
+
+## Project status
+
+Bluetooth and the graphical interface are still works in progress. The app is intended for Raspberry Pi OS and is also used for testing on Fedora.
+
+Planned improvements include internet radio and a more dashboard-focused interface as well as including more functionailty and implementing the `Spa-reader` git repo to feature reading tracking.
