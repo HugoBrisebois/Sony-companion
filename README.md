@@ -16,6 +16,14 @@ I had some older hardware lying around, including a Sony CMT-S30iP home audio sy
 - Start a two-minute Bluetooth pairing window and show when Bluetooth audio is active.
 - Control playback through a web dashboard and REST API on port `8000`.
 
+
+## Screenshots!
+<img width="1920" height="1041" alt="Screenshot From 2026-12-13 22-09-11" src="https://github.com/user-attachments/assets/2c7e7e15-971b-4b5a-b9c2-e27621dcdc13" />
+<img width="1920" height="1041" alt="Screenshot From 2026-12-13 22-07-58" src="https://github.com/user-attachments/assets/36df553b-4163-4a02-b36f-30e08355f25e" />
+<img width="1920" height="1041" alt="Screenshot From 2026-12-13 22-07-51" src="https://github.com/user-attachments/assets/46099b2b-baae-44a5-9430-3ef15599e7bf" />
+<img width="1920" height="1041" alt="Screenshot From 2026-12-13 22-07-25" src="https://github.com/user-attachments/assets/9944eb14-d431-45d0-ac9a-da759c2842df" />
+
+
 ## Run an AppImage
 
 An x86_64 Linux AppImage is built as `dist/Sony-companion-x86_64.AppImage`.
@@ -156,3 +164,5 @@ Open the **Visualizer** page, select a `.monitor` source (for example an output 
 Bluetooth and the graphical interface are still works in progress. The app is intended for Raspberry Pi OS and is also used for testing on Fedora.
 
 Planned improvements include internet radio and a more dashboard-focused interface as well as including more functionailty and implementing the `Spa-reader` git repo to feature reading tracking.
+
+
