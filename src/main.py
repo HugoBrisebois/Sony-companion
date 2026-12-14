@@ -1,3 +1,4 @@
+import os
 import queue
 import customtkinter as ctk
 import tkinter as tk
@@ -509,11 +510,17 @@ class App(ctk.CTk):
         self.destroy()
 
 if __name__ == "__main__":
-    settings_path = Path(__file__).resolve().with_name("settings.json")
+    settings_path = Path(
+        os.environ.get(
+            "SONY_COMPANION_SETTINGS",
+            Path(__file__).resolve().with_name("settings.json"),
+        )
+    )
     config = configHelper(str(settings_path))
     music_dir = config.get("music_dir", "")
     if not isinstance(music_dir, str) or not music_dir:
         raise RuntimeError("A valid music_dir must be set in settings.json")
+    music_dir = str(Path(music_dir).expanduser())
 
     audio = AudioManager(
         music_dir,

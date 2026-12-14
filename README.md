@@ -40,6 +40,29 @@ Here are the features already implemented and some ideas for future development.
 
 Raspberry Pi os is currently the only os that is going to be stable from here on out, for nightly or unstable releases are brought out on fedora, but for now one build will be distributed as an appimage binary
 
+### Build the Linux AppImage
+
+On an x86_64 Linux build machine, run:
+
+```bash
+./build_appimage.sh
+```
+
+The build machine needs Python 3, Python venv/pip support, ImageMagick, and
+`desktop-file-validate` (Fedora packages: `python3`, `python3-pip`,
+`python3-tkinter`, `ImageMagick`, and `desktop-file-utils`).
+
+The script creates `dist/Sony-companion-x86_64.AppImage`. It bootstraps a build
+environment and downloads `appimagetool` if it is not already installed. The
+AppImage bundles the application and its Python dependencies; install VLC/libVLC,
+BlueZ, and the PipeWire/PulseAudio tools on the host as described below, since
+those use the host's audio devices and system services.
+
+On first launch, settings are created at
+`~/.config/sony-companion/settings.json` (or under `$XDG_CONFIG_HOME`). Set
+`music_dir` to an existing local music directory before using playback. The
+bundled default is `~/Music`.
+
 ### For testing/building or making your own modifications
 
 ##### please fork the repo if you want to make changes to the app for your liking, i want to see what you do!

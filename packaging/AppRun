@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+CONFIG_HOME=${XDG_CONFIG_HOME:-"$HOME/.config"}
+SETTINGS_DIR="$CONFIG_HOME/sony-companion"
+SETTINGS_FILE="$SETTINGS_DIR/settings.json"
+
+mkdir -p "$SETTINGS_DIR"
+if [ ! -e "$SETTINGS_FILE" ]; then
+    cp "$APPDIR/usr/share/sony-companion/settings.json" "$SETTINGS_FILE"
+fi
+
+export SONY_COMPANION_SETTINGS="$SETTINGS_FILE"
+exec "$APPDIR/usr/bin/sony-companion" "$@"

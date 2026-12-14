@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Sony Companion
+Comment=Control Sony speaker playback and audio
+Exec=AppRun
+Icon=sony-companion
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Player;

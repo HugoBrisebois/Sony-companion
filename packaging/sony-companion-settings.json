@@ -1,0 +1,7 @@
+{
+    "volume": 45,
+    "music_dir": "~/Music",
+    "library_cache_file": "library.json",
+    "theme": "dark",
+    "last_station": ""
+}
